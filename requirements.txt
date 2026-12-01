@@ -1,0 +1,6 @@
+finance-datareader>=0.9.50
+yfinance>=0.2.40
+pandas
+# (선택) 투자자별 수급 = 외국인/기관/개인 실데이터용.
+# pykrx는 KRX_ID / KRX_PW 환경변수(KRX 계정)가 있을 때만 동작합니다.
+pykrx

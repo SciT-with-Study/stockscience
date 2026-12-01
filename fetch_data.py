@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+fetch_data.py — 증시 레이더 실데이터 수집 → data.json
+
+무료 소스만 사용 (API 키 불필요):
+  - FinanceDataReader : 코스피(KS11)/코스닥(KQ11) 지수 OHLCV
+  - yfinance          : 해외 야간 지수선물(ES=F/NQ=F), SOX, VIX, 미10년물, USD/KRW
+  - pykrx (선택)       : 투자자별 수급(외국인/기관/개인). KRX_ID/KRX_PW 환경변수가 있을 때만.
+
+대시보드(index.html)가 이 data.json을 불러와 더미 위에 덮어씁니다.
+실행:  python fetch_data.py
+"""
+
+import json, math, os, sys, datetime
+
+# ============================================================
+# 점수 산식 (순수 함수, 0~100, 50=중립 / risk만 높을수록 위험)
+# ============================================================
+def _clamp(x, lo=0.0, hi=100.0): return max(lo, min(hi, x))
+
+def _lin(x, x_lo, x_hi, y_lo=0.0, y_hi=100.0):
+    """x∈[x_lo,x_hi] → [y_lo,y_hi] 선형 매핑(클램프). x_lo>x_hi면 역방향(반전)."""
+    if x_hi == x_lo: return (y_lo + y_hi) / 2.0
+    t = (x - x_lo) / (x_hi - x_lo)
+    t = max(0.0, min(1.0, t))
+    return y_lo + t * (y_hi - y_lo)
+
+def _logistic(z): return 1.0 / (1.0 + math.exp(-z))
+def _score(x): return int(round(_clamp(x)))
+
+def supply_demand_score(foreign_krw, inst_krw, typical=1.0e12):
+    total = (foreign_krw or 0) + (inst_krw or 0)
+    return _score(50.0 + 50.0 * math.tanh(total / max(typical, 1.0)))
+
+def macro_score(usdkrw_pct, us10y_bps, sp_pct, nasdaq_pct):
+    krw_vote = _lin(usdkrw_pct, 1.0, -1.0)                 # 원화 약세(+)=낮음
+    us_eq = 0.5 * sp_pct + 0.5 * nasdaq_pct
+    eq_vote = _lin(us_eq, -2.0, 2.0)
+    y10_vote = _lin(us10y_bps, 15.0, -15.0, 30.0, 70.0)   # 금리 급등=드래그
+    return _score(0.45 * eq_vote + 0.35 * krw_vote + 0.20 * y10_vote)
+
+def rsi(closes, period=14):
+    n = len(closes)
+    if n < period + 1: return None
+    g = l = 0.0
+    for i in range(1, period + 1):
+        d = closes[i] - closes[i-1]; g += max(d, 0); l += max(-d, 0)
+    ag, al = g/period, l/period
+    for i in range(period+1, n):
+        d = closes[i] - closes[i-1]
+        ag = (ag*(period-1) + max(d, 0)) / period
+        al = (al*(period-1) + max(-d, 0)) / period
+    if al == 0: return 100.0
+    return 100.0 - 100.0/(1.0 + ag/al)
+
+def _sma(closes, w): return sum(closes[-w:])/w if len(closes) >= w else None
+
+def technical_score(closes):
+    if not closes: return 50
+    p = closes[-1]; ma5, ma20, ma60 = _sma(closes,5), _sma(closes,20), _sma(closes,60)
+    conds = []
+    for ma in (ma5, ma20, ma60):
+        if ma is not None: conds.append(p > ma)
+    if ma5 and ma20: conds.append(ma5 > ma20)
+    if ma20 and ma60: conds.append(ma20 > ma60)
+    if ma5 and ma60: conds.append(ma5 > ma60)
+    ma_s = 100.0*sum(1 for c in conds if c)/len(conds) if conds else 50.0
+    r = rsi(closes, 14); r_s = r if r is not None else 50.0
+    return _score(0.60*ma_s + 0.40*r_s)
+
+def sentiment_score(vix, recent_ret_pct):
+    vix_vote = _lin(vix, 35.0, 12.0)                  # VIX 낮으면 높음(반전)
+    ret_vote = _lin(recent_ret_pct, -5.0, 5.0)
+    return _score(0.60*vix_vote + 0.40*ret_vote)
+
+def event_score(flags):
+    s = 70.0
+    if flags.get('fomc'): s -= 15
+    if flags.get('quad'): s -= 12
+    elif flags.get('expiry'): s -= 8
+    if flags.get('earnings'): s -= 6
+    if flags.get('holiday'): s -= 5
+    return _score(s)
+
+def classify_event_week(d):
+    first = d.replace(day=1)
+    offset = (3 - first.weekday()) % 7           # 목요일=3
+    second_thu = first + datetime.timedelta(days=offset + 7)
+    same = (d.isocalendar()[1] == second_thu.isocalendar()[1] and d.year == second_thu.year)
+    quad = same and d.month in (3, 6, 9, 12)
+    FOMC_2026 = set()  # 필요 시 연간 FOMC 날짜 입력: {datetime.date(2026,1,28), ...}
+    fomc = any(abs((d - f).days) <= 2 for f in FOMC_2026)
+    return {'fomc': fomc, 'expiry': same and not quad, 'quad': quad, 'earnings': False, 'holiday': False}
+
+def statistics_score(index_ret_pct):
+    return _score(_lin(index_ret_pct, -3.0, 3.0))
+
+WEIGHTS = {'supply':0.25, 'macro':0.20, 'tech':0.20, 'senti':0.15, 'stat':0.12, 'event':0.08}
+def condition_score(f):
+    num = den = 0.0
+    for k, w in WEIGHTS.items():
+        if f.get(k) is not None: num += w*f[k]; den += w
+    return _score(num/den) if den else 50
+
+def up_probability(cond, k=0.06): return _score(100.0*_logistic(k*(cond-50.0)))
+
+def risk_index(vix, krw_vol=None, vix_chg=None):
+    parts = [(_lin(vix, 12.0, 40.0), 0.55)]
+    if krw_vol is not None: parts.append((_lin(krw_vol, 0.2, 1.0), 0.30))
+    if vix_chg is not None: parts.append((_lin(vix_chg, -50.0, 50.0), 0.15))
+    num = sum(v*w for v,w in parts); den = sum(w for _,w in parts)
+    return _score(num/den if den else parts[0][0])
+
+def overnight_bias(sp, nq, sox, krw):
+    return 0.25*(sp or 0) + 0.30*(nq or 0) + 0.45*(sox or 0) - 0.30*(krw or 0)
+
+# ---- 라벨 ----
+def cond_label(c): return '강세' if c>=70 else '상승' if c>=55 else '중립' if c>=45 else '약세 주의' if c>=30 else '약세'
+def overall_label(c): return '양호' if c>=70 else '중립' if c>=50 else '주의' if c>=30 else '위험'
+def risk_label(r): return '방어적' if r>=55 else '중립' if r>=45 else '공격적'
+def night_label(b): return '강한 상승 신호' if b>=1 else '상승 신호' if b>=0.3 else '보합' if b>-0.3 else '하락 신호' if b>-1 else '강한 하락 신호'
+
+FACTOR_DESC = {
+    'supply': '외국인/기관 매매 동향, 공매도, 프로그램 매매 등 자금 흐름',
+    'macro':  '환율(USD/KRW)·미 국채금리·S&P/나스닥 야간 흐름 등 글로벌 매크로',
+    'tech':   '이동평균선(5·20·60)·RSI(14) 등 기술적 지표',
+    'senti':  'VIX(공포지수)와 최근 수익률 기반 투자심리',
+    'event':  '옵션만기·선물옵션 동시만기·FOMC·실적시즌 등 이벤트 리스크',
+    'stat':   '시장폭·지수 수익률 분포 등 통계적 지표',
+}
+
+# ============================================================
+# 데이터 수집
+# ============================================================
+def fetch_index(ticker):
+    """FinanceDataReader로 지수 OHLCV. closes(list), price, pct, ret5 반환."""
+    import FinanceDataReader as fdr
+    start = (datetime.date.today() - datetime.timedelta(days=160)).strftime('%Y-%m-%d')
+    df = fdr.DataReader(ticker, start)
+    closes = [float(x) for x in df['Close'].dropna().tolist()]
+    price = closes[-1]
+    pct = (closes[-1]/closes[-2]-1)*100 if len(closes) >= 2 else 0.0
+    ret5 = (closes[-1]/closes[-6]-1)*100 if len(closes) >= 6 else 0.0
+    return {'closes': closes, 'price': round(price, 2), 'pct': round(pct, 2), 'ret5': round(ret5, 2),
+            'date': df['Close'].dropna().index[-1].strftime('%Y-%m-%d')}
+
+def fetch_global():
+    """yfinance 일괄 수집 → {key:{value,pct}}."""
+    import yfinance as yf
+    tk = {'sp':'^GSPC', 'nq':'^IXIC', 'sox':'^SOX', 'vix':'^VIX', 'us10y':'^TNX', 'krw':'KRW=X',
+          'sp_fut':'ES=F', 'nq_fut':'NQ=F'}
+    out = {}
+    df = yf.download(' '.join(tk.values()), period='10d', interval='1d',
+                     auto_adjust=True, progress=False, group_by='column')
+    close = df['Close']
+    for k, t in tk.items():
+        try:
+            s = close[t].dropna()
+            last = float(s.iloc[-1]); prev = float(s.iloc[-2])
+            out[k] = {'value': round(last, 2), 'pct': round((last/prev-1)*100, 2), 'date': s.index[-1].strftime('%Y-%m-%d')}
+        except Exception as e:
+            out[k] = {'value': None, 'pct': None}
+    return out
+
+def fetch_market_map(market, top=45):
+    """FDR 종목 리스팅 → 시총 상위 종목 [{name,code,cap,pct}] (마켓맵 트리맵용). 로그인 불필요."""
+    try:
+        import FinanceDataReader as fdr
+        df = fdr.StockListing(market)
+        df = df.dropna(subset=['Marcap', 'ChagesRatio'])
+        df = df[df['Marcap'] > 0].sort_values('Marcap', ascending=False).head(top)
+        return [{'name': str(r['Name']), 'code': str(r['Code']),
+                 'cap': int(r['Marcap']), 'pct': round(float(r['ChagesRatio']), 2)}
+                for _, r in df.iterrows()]
+    except Exception as e:
+        print('  [마켓맵] 실패:', repr(e)[:120], file=sys.stderr)
+        return None
+
+def fetch_supply(market):
+    """pykrx 투자자별 순매수(억원). KRX_ID/KRX_PW 환경변수 있을 때만."""
+    if not (os.environ.get('KRX_ID') and os.environ.get('KRX_PW')):
+        return None
+    try:
+        from pykrx import stock
+        d = stock.get_nearest_business_day_in_a_week()
+        df = stock.get_market_trading_value_by_investor(d, d, market)
+        return {
+            '외국인': round(float(df.loc['외국인', '순매수'])/1e8),
+            '기관':   round(float(df.loc['기관합계', '순매수'])/1e8),
+            '개인':   round(float(df.loc['개인', '순매수'])/1e8),
+        }
+    except Exception as e:
+        print('  [수급] pykrx 실패:', repr(e)[:120], file=sys.stderr)
+        return None
+
+# ============================================================
+# 시장별 빌드
+# ============================================================
+def build_market(name, idx_ticker, g, typical_flow):
+    idx = fetch_index(idx_ticker)
+    flows = fetch_supply(name)          # None이면 추정
+    supply_real = flows is not None
+
+    sp, nq, sox = g['sp']['pct'], g['nq']['pct'], g['sox']['pct']
+    krw, krw_p = g['krw']['value'], g['krw']['pct']
+    vix = g['vix']['value'] or 18.0
+    # ^TNX value=수익률(%), pct=수익률의 %변화 → 절대 bp 변화 = value(pp) × pct/100 × 100 = value × pct
+    us10y_bps = round((g['us10y']['value'] or 0) * (g['us10y']['pct'] or 0), 1)
+
+    f = {
+        'supply': supply_demand_score((flows['외국인']*1e8 if flows else 0),
+                                      (flows['기관']*1e8 if flows else 0), typical) if supply_real else 50,
+        'macro':  macro_score(krw_p or 0, us10y_bps, sp or 0, nq or 0),
+        'tech':   technical_score(idx['closes']),
+        'senti':  sentiment_score(vix, idx['ret5']),
+        'event':  event_score(classify_event_week(datetime.date.today())),
+        'stat':   statistics_score(idx['pct']),
+    }
+    cond = condition_score(f)
+    up = up_probability(cond)
+    risk = risk_index(vix, vix_chg=g['vix']['pct'])
+
+    bias = overnight_bias(g['sp_fut']['pct'], g['nq_fut']['pct'], sox, krw_p)
+    cond_m = _clamp(round(cond + bias*1.5))
+    up_m = up_probability(cond_m)
+
+    summary = (f"{name} {idx['price']:,} ({idx['pct']:+}%). 종합 컨디션 {cond}점({cond_label(cond)}). "
+               f"야간 S&P선물 {g['sp_fut']['pct']:+}%·SOX {sox:+}%, USD/KRW {krw:,.1f}({krw_p:+}%). "
+               f"기술적 {f['tech']}·매크로 {f['macro']}·투심 {f['senti']} 수준. (실데이터 자동 요약)")
+    if supply_real:
+        summary += f" 외국인 {flows['외국인']:+,}억·기관 {flows['기관']:+,}억."
+
+    factors = {k: {'score': f[k], 'desc': FACTOR_DESC[k] + ('' if (k!='supply' or supply_real) else ' — KRX 로그인 시 실데이터 (현재 중립 추정)')} for k in f}
+
+    return {
+        'date': idx['date'], 'price': idx['price'], 'change': round(idx['price']*idx['pct']/100, 2), 'pct': idx['pct'],
+        'flows': flows,    # None이면 대시보드가 '데이터 없음' 표시
+        'condition': cond, 'conditionLabel': cond_label(cond),
+        'up': up, 'down': 100-up,
+        'risk': risk, 'riskLabel': risk_label(risk),
+        'overall': cond, 'overallLabel': overall_label(cond),
+        'summary': summary,
+        'delta': f"실데이터 기준 · 현재 리스크 {risk}({risk_label(risk)}). 야간 종합 신호 {bias:+.1f}p({night_label(bias)}). (전일 대비 비교는 누적 데이터 축적 시 제공)",
+        'factors': factors,
+        'sectorUp': None, 'sectorDown': None, 'netbuy': None,   # KRX 필요 → 대시보드 더미 유지
+        'map': fetch_market_map(name),                          # 마켓맵: 시총 상위 종목(실데이터)
+        'morning': {
+            'condition': cond_m, 'conditionLabel': cond_label(cond_m),
+            'up': up_m, 'down': 100-up_m, 'risk': risk, 'riskLabel': risk_label(risk),
+            'overall': cond_m, 'overallLabel': overall_label(cond_m),
+            'summary': (f"[장 시작 전 예측] 야간 S&P선물 {g['sp_fut']['pct']:+}%, 나스닥선물 {g['nq_fut']['pct']:+}%, "
+                        f"SOX {sox:+}%, USD/KRW {krw_p:+}%. 종합 야간 신호 {bias:+.1f}p → "
+                        f"{'갭 상승' if bias>0.3 else '갭 하락' if bias<-0.3 else '보합권'} 출발 예상. (실데이터 추정)"),
+            'delta': f"[아침 기준] 야간 종합 바이어스 {bias:+.1f}p({night_label(bias)}).",
+            'factorAdj': {'macro': int(_clamp(bias*2, -8, 8)), 'senti': int(_clamp(bias, -5, 5))},
+        },
+        '_supplyReal': supply_real,
+    }
+
+def build_night(g):
+    bias = overnight_bias(g['sp_fut']['pct'], g['nq_fut']['pct'], g['sox']['pct'], g['krw']['pct'])
+    items = [
+        {'key':'sp_fut', 'name':'S&P500 선물',          'ticker':'ES=F',  **g['sp_fut']},
+        {'key':'nq_fut', 'name':'나스닥100 선물',        'ticker':'NQ=F',  **g['nq_fut']},
+        {'key':'sox',    'name':'필라델피아 반도체(SOX)', 'ticker':'^SOX',  **g['sox']},
+        {'key':'krw',    'name':'USD/KRW 환율',          'ticker':'KRW=X', **g['krw']},
+        {'key':'vix',    'name':'VIX 변동성',            'ticker':'^VIX',  **g['vix']},
+        {'key':'us10y',  'name':'미 국채 10년 (%)',       'ticker':'^TNX',  **g['us10y']},
+    ]
+    return {
+        'isProxy': True, 'bias': round(bias, 2), 'biasLabel': night_label(bias),
+        'items': items, 'kospi200Night': None,
+        'note': '코스피200 야간선물 실시간 무료 피드가 없어, 해외 지수선물·반도체(SOX)·환율 기반 추정치입니다. '
+                'SOX는 삼성전자·SK하이닉스 비중이 큰 코스피의 다음날 개장을 가장 잘 예측하는 지표입니다.',
+    }
+
+def main():
+    try: sys.stdout.reconfigure(encoding='utf-8')   # Windows cp949 콘솔에서 이모지/한글 깨짐 방지
+    except Exception: pass
+    print('▶ 실데이터 수집 중...')
+    g = fetch_global()
+    print('  해외/환율:', {k: v['value'] for k, v in g.items()})
+    data = {
+        'meta': {
+            'asOf': datetime.datetime.now().strftime('%Y-%m-%d %H:%M'),
+            'source': 'FinanceDataReader(KS11/KQ11) + yfinance(ES=F/NQ=F/^SOX/^VIX/^TNX/KRW=X)',
+            'isReal': True,
+        },
+        'KOSPI':  build_market('KOSPI',  'KS11', g, typical_flow=1.0e12),
+        'KOSDAQ': build_market('KOSDAQ', 'KQ11', g, typical_flow=3.0e11),
+        'nightFutures': build_night(g),
+    }
+    data['meta']['supplyReal'] = bool(data['KOSPI'].get('_supplyReal'))
+    for mk in ('KOSPI', 'KOSDAQ'): data[mk].pop('_supplyReal', None)   # 내부 플래그 제거
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data.json')
+    if '--out' in sys.argv:                      # 텔레그램 브리핑 등: 다른 위치에 저장(대시보드 data.json 은 그대로)
+        out = os.path.abspath(sys.argv[sys.argv.index('--out') + 1])
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, 'w', encoding='utf-8') as fp:
+        json.dump(data, fp, ensure_ascii=False, indent=2)
+    print(f'✅ 저장: {out}')
+    print(f"   KOSPI {data['KOSPI']['price']} ({data['KOSPI']['pct']:+}%) 컨디션 {data['KOSPI']['condition']} / "
+          f"KOSDAQ {data['KOSDAQ']['price']} 컨디션 {data['KOSDAQ']['condition']} / "
+          f"야간신호 {data['nightFutures']['bias']:+}p ({data['nightFutures']['biasLabel']})")
+    print(f"   수급(투자자별) 실데이터: {'예 (pykrx)' if data['meta']['supplyReal'] else '아니오 (KRX_ID/KRX_PW 미설정 → 중립 추정)'}")
+
+if __name__ == '__main__':
+    main()

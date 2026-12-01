@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>StockScience</title>
+<!-- 링크 공유 미리보기 (Open Graph / 카카오톡·페이스북) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="StockScience">
+<meta property="og:title" content="StockScience">
+<meta property="og:description" content="과학으로 보는 주식 시장 대시보드">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="StockScience">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="StockScience">
+<meta name="twitter:description" content="과학으로 보는 주식 시장 대시보드">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b1120;
+    --bg2: #0e1626;
+    --panel: #131d31;
+    --panel2: #18243c;
+    --border: rgba(255,255,255,.08);
+    --text: #e7eef9;
+    --muted: #8da0bd;
+    --accent: #38bdf8;
+    --accent2: #22d3ee;
+    --up: #ff5a5f;      /* 한국 관례: 상승=빨강 */
+    --down: #4f8cff;    /* 하락=파랑 */
+    --good: #22c55e;    /* 70+  */
+    --normal: #38bdf8;  /* 50-69 */
+    --caution: #f59e0b; /* 30-49 */
+    --danger: #ef4444;  /* 0-29  */
+    --shadow: 0 6px 22px rgba(0,0,0,.35);
+    --radius: 16px;
+  }
+  [data-theme="light"] {
+    --bg: #eef3fb; --bg2: #e6edf8; --panel: #ffffff; --panel2: #f3f7ff;
+    --border: rgba(20,40,80,.10); --text: #16243c; --muted: #5b6b86;
+    --shadow: 0 6px 18px rgba(80,110,160,.14);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: radial-gradient(1200px 700px at 80% -10%, rgba(56,189,248,.10), transparent 60%), var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px 64px; }
+
+  /* ── Topbar ── */
+  header.top {
+    position: sticky; top: 0; z-index: 30;
+    backdrop-filter: blur(10px);
+    background: linear-gradient(180deg, rgba(11,17,32,.92), rgba(11,17,32,.72));
+    border-bottom: 1px solid var(--border);
+  }
+  [data-theme="light"] header.top { background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.72)); }
+  .top-inner { max-width: 1180px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo { width: 38px; height: 38px; border-radius: 11px; flex: 0 0 auto;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); position: relative; box-shadow: 0 4px 14px rgba(56,189,248,.4); }
+  .logo::after { content: "◞"; position: absolute; inset: 0; display: grid; place-items: center; color: #07121f; font-weight: 900; font-size: 20px; }
+  .brand h1 { font-size: clamp(1rem, 3.6vw, 1.22rem); font-weight: 900; letter-spacing: -.4px; white-space: nowrap; }
+  .brand .beta { font-size: .6rem; font-weight: 800; color: #07121f; background: var(--accent2); padding: 1px 6px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+  .brand p { font-size: .72rem; color: var(--muted); white-space: nowrap; }
+  .top-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .icon-btn { background: var(--panel); border: 1px solid var(--border); color: var(--text); width: 38px; height: 38px; border-radius: 11px; cursor: pointer; font-size: 16px; display: grid; place-items: center; transition: .15s; }
+  .icon-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .credit { font-size: .72rem; color: var(--muted); text-decoration: none; white-space: nowrap; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); }
+  .credit:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* ── Sub controls ── */
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 14px; }
+  .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 4px; gap: 2px; }
+  .seg button { border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: .82rem; padding: 7px 14px; border-radius: 9px; cursor: pointer; font-family: inherit; transition: .15s; }
+  .seg button.on { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #07121f; }
+  .date-pill { margin-left: auto; font-size: .8rem; color: var(--muted); background: var(--panel); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px; }
+  .dummy-badge { font-size: .68rem; font-weight: 700; color: var(--caution); border: 1px dashed var(--caution); padding: 5px 9px; border-radius: 999px; }
+
+  /* ── Grid / cards ── */
+  .grid { display: grid; gap: 14px; }
+  .card { background: linear-gradient(180deg, var(--panel), var(--panel2)); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+  .card h3 { font-size: .92rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .card .sub { font-size: .72rem; color: var(--muted); font-weight: 500; }
+
+  /* market top */
+  .market-grid { grid-template-columns: 1fr 1fr; }
+  .mk { display: flex; flex-direction: column; gap: 12px; }
+  .mk-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .mk-name { display: flex; align-items: center; gap: 9px; }
+  .mk-tag { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-weight: 900; color: #07121f; background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+  .mk-name b { font-size: 1rem; }
+  .mk-name span { font-size: .68rem; color: var(--muted); display: block; }
+  .mk-price { text-align: right; }
+  .mk-price .p { font-size: 1.35rem; font-weight: 900; letter-spacing: -.5px; }
+  .mk-price .c { font-size: .82rem; font-weight: 700; }
+  .flows { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .flow { background: var(--bg2); border: 1px solid var(--border); border-radius: 11px; padding: 9px; text-align: center; }
+  .flow .l { font-size: .68rem; color: var(--muted); margin-bottom: 3px; }
+  .flow .v { font-size: .82rem; font-weight: 800; }
+  .up { color: var(--up); } .down { color: var(--down); }
+
+  /* headline gauges */
+  .headline { grid-template-columns: 1.1fr 1fr 1fr; }
+  .gauge-card { display: flex; align-items: center; gap: 14px; }
+  .ring { width: 116px; height: 116px; flex: 0 0 auto; }
+  .ring-num { font-size: 2rem; font-weight: 900; }
+  .ring-lbl { font-size: .82rem; font-weight: 700; }
+  .meta-l { font-size: .78rem; color: var(--muted); margin-bottom: 8px; font-weight: 700; }
+  .prob-row { display: flex; align-items: center; gap: 10px; }
+  .prob { flex: 1; }
+  .prob .bar { height: 10px; border-radius: 999px; background: var(--bg2); overflow: hidden; display: flex; margin-top: 8px; }
+  .prob .bar i { display: block; height: 100%; }
+  .prob .nums { display: flex; justify-content: space-between; font-weight: 800; font-size: .9rem; }
+  .risk-num { font-size: 2rem; font-weight: 900; }
+  .pill { display: inline-block; font-size: .72rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+
+  /* tabs */
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tabs button { background: var(--panel); border: 1px solid var(--border); color: var(--muted); font-weight: 700; font-size: .84rem; padding: 9px 15px; border-radius: 11px; cursor: pointer; font-family: inherit; transition: .15s; display: inline-flex; align-items: center; gap: 6px; }
+  .tabs button.on { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #07121f; border-color: transparent; }
+  .tabpane { display: none; } .tabpane.on { display: block; }
+
+  .ai-box { background: var(--bg2); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 12px; padding: 14px; font-size: .9rem; }
+  .ai-box .hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .ai-box .hd b { font-size: .82rem; }
+  .ai-box p { color: var(--text); white-space: pre-line; }
+  .delta { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-top: 12px; font-size: .86rem; color: var(--muted); }
+  .delta b { color: var(--accent2); }
+
+  .btn { font-family: inherit; cursor: pointer; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-weight: 700; font-size: .8rem; padding: 8px 13px; border-radius: 10px; transition: .15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #07121f; border-color: transparent; }
+  .btn:disabled { opacity: .5; cursor: progress; }
+
+  /* factor radar + list */
+  .factor-wrap { display: grid; grid-template-columns: 260px 1fr; gap: 18px; align-items: center; }
+  .radar-svg { width: 100%; max-width: 260px; height: auto; display: block; margin: 0 auto; }
+  .radar-grid { fill: none; stroke: var(--border); }
+  .radar-axis { stroke: var(--border); }
+  .radar-label { fill: var(--muted); font-size: 11px; font-weight: 700; }
+  .radar-data { fill: rgba(56,189,248,.22); stroke: var(--accent); stroke-width: 2; }
+  .radar-dot { fill: var(--accent2); }
+  .factor-list { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .factor { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 11px; cursor: pointer; transition: .15s; }
+  .factor:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .factor .ft { display: flex; align-items: center; justify-content: space-between; }
+  .factor .ico { font-size: 1.05rem; }
+  .factor .fl { font-size: .82rem; font-weight: 700; }
+  .factor .fs { font-size: 1.15rem; font-weight: 900; }
+  .factor .fg { font-size: .66rem; font-weight: 800; padding: 1px 7px; border-radius: 999px; }
+  .factor .fd { font-size: .72rem; color: var(--muted); margin-top: 7px; display: none; }
+  .factor.open .fd { display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; font-size: .72rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 9px; height: 9px; border-radius: 3px; }
+
+  /* sectors */
+  .sector-cols { grid-template-columns: 1fr 1fr 1fr; }
+  .srow { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 10px; background: var(--bg2); margin-top: 7px; font-size: .84rem; }
+  .srow .rk { color: var(--muted); font-weight: 800; width: 18px; }
+  .srow .nm { flex: 1; margin-left: 6px; font-weight: 600; }
+  .srow .vl { font-weight: 800; }
+
+  /* AI debate */
+  .debate-grid { grid-template-columns: repeat(3,1fr); gap: 12px; }
+  .persona { background: var(--bg2); border: 1px solid var(--border); border-radius: 13px; padding: 13px; }
+  .persona .ph { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: .86rem; margin-bottom: 8px; }
+  .persona .ph .em { font-size: 1.1rem; }
+  .persona p { font-size: .82rem; color: var(--text); white-space: pre-line; }
+  .persona.opt { border-top: 3px solid var(--up); }
+  .persona.neu { border-top: 3px solid var(--accent); }
+  .persona.pes { border-top: 3px solid var(--down); }
+  .consensus { border: 1px solid var(--accent); border-radius: 13px; padding: 14px; margin-top: 12px; background: linear-gradient(180deg, rgba(56,189,248,.08), transparent); }
+  .consensus b { color: var(--accent2); }
+  .placeholder { color: var(--muted); font-size: .85rem; text-align: center; padding: 18px; }
+
+  .spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.3); border-top-color: #07121f; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; place-items: center; z-index: 50; padding: 16px; }
+  .modal-bg.on { display: grid; }
+  .modal { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: var(--shadow); }
+  .modal h2 { font-size: 1rem; margin-bottom: 4px; }
+  .modal label { display: block; font-size: .78rem; color: var(--muted); margin: 14px 0 6px; font-weight: 700; }
+  .modal input, .modal select { width: 100%; background: var(--bg2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 11px 12px; font-family: inherit; font-size: .9rem; }
+  .modal .note { font-size: .72rem; color: var(--muted); margin-top: 12px; line-height: 1.6; background: var(--bg2); padding: 10px; border-radius: 10px; }
+  .modal .row { display: flex; gap: 8px; margin-top: 18px; }
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); background: var(--panel2); border: 1px solid var(--border); color: var(--text); padding: 11px 16px; border-radius: 12px; font-size: .84rem; box-shadow: var(--shadow); opacity: 0; transition: .25s; z-index: 60; max-width: 90vw; }
+  .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .section-title { font-size: 1rem; font-weight: 900; margin: 26px 4px 12px; display: flex; align-items: center; gap: 8px; }
+
+  footer.foot { text-align: center; color: var(--muted); font-size: .72rem; margin-top: 30px; line-height: 1.7; }
+  footer.foot a { color: var(--accent); text-decoration: none; }
+
+  /* night futures tab */
+  .night-bias { display:flex; align-items:center; gap:12px; background:var(--bg2); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px; }
+  .night-bias .bignum { font-size:1.9rem; font-weight:900; letter-spacing:-.5px; }
+  .night-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .night-item { background:var(--bg2); border:1px solid var(--border); border-radius:12px; padding:12px; }
+  .night-item .nm { font-size:.78rem; font-weight:600; }
+  .night-item .tk { font-size:.62rem; color:var(--muted); opacity:.75; }
+  .night-item .vl { font-size:1.12rem; font-weight:800; margin-top:5px; }
+  .night-item .pc { font-size:.82rem; font-weight:700; margin-top:2px; }
+  .night-note { font-size:.74rem; color:var(--muted); margin-top:12px; line-height:1.65; background:var(--bg2); border-radius:10px; padding:11px; border-left:3px solid var(--caution); }
+  .night-manual { display:flex; gap:8px; margin-top:12px; align-items:center; flex-wrap:wrap; font-size:.78rem; color:var(--muted); }
+  .night-manual input { background:var(--bg2); border:1px solid var(--border); color:var(--text); border-radius:9px; padding:8px 10px; font-family:inherit; width:150px; }
+  @media (max-width:560px){ .night-grid{ grid-template-columns:1fr 1fr; } }
+
+  /* market map (treemap) */
+  .market-map { width:100%; position:relative; }
+  .map-tile { position:absolute; border:1px solid rgba(8,12,20,.5); overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:#fff; border-radius:2px; box-sizing:border-box; transition:filter .12s; }
+  .map-tile:hover { filter:brightness(1.18); z-index:2; }
+  .map-tile .mt-n { font-size:.72rem; font-weight:700; line-height:1.05; max-width:100%; padding:0 3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 2px rgba(0,0,0,.65); }
+  .map-tile .mt-p { font-size:.66rem; font-weight:700; text-shadow:0 1px 2px rgba(0,0,0,.65); }
+
+  /* responsive */
+  @media (max-width: 860px) {
+    .headline { grid-template-columns: 1fr; }
+    .factor-wrap { grid-template-columns: 1fr; }
+    .factor-list { grid-template-columns: 1fr 1fr; }
+    .sector-cols { grid-template-columns: 1fr; }
+    .debate-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .market-grid { grid-template-columns: 1fr; }
+    .factor-list { grid-template-columns: 1fr 1fr; }
+    .brand p { display: none; }
+    .brand { overflow: hidden; }
+    .brand > div { min-width: 0; overflow: hidden; }
+    .brand h1 { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; }
+    .brand .beta { display: none; }
+    .credit { padding: 6px 8px; font-size: .68rem; }
+    .icon-btn { width: 34px; height: 34px; }
+    .date-pill { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <div class="logo"></div>
+      <div style="min-width:0">
+        <h1>StockScience<span class="beta">BETA</span></h1>
+        <p>AI 기반 한국 증시 종합 대시보드</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="themeBtn" title="테마 전환">🌙</button>
+      <button class="icon-btn" id="settingsBtn" title="Gemini 설정" style="position:relative">⚙️<span id="keyDot" style="display:none;position:absolute;top:-2px;right:-2px;width:10px;height:10px;border-radius:50%;background:var(--danger);border:2px solid var(--bg)"></span></button>
+      <span class="credit">StockScience</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- controls -->
+  <div class="controls">
+    <div class="seg" id="marketSeg">
+      <button data-mk="KOSPI" class="on">KOSPI</button>
+      <button data-mk="KOSDAQ">KOSDAQ</button>
+    </div>
+    <div class="seg" id="sessionSeg">
+      <button data-ss="아침">아침</button>
+      <button data-ss="장마감" class="on">장마감</button>
+    </div>
+    <span class="dummy-badge" id="dataBadge">⚠ 예시(더미) 데이터</span>
+    <span class="date-pill" id="datePill">2026-06-16 기준</span>
+  </div>
+
+  <!-- market top -->
+  <div class="grid market-grid" id="marketTop"></div>
+
+  <!-- headline gauges -->
+  <div class="grid headline" style="margin-top:14px">
+    <div class="card gauge-card">
+      <div class="ring" id="condRing"></div>
+      <div>
+        <div class="meta-l">컨디션 (시장 종합)</div>
+        <div class="ring-num" id="condNum">–</div>
+        <div class="ring-lbl" id="condLbl">–</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="meta-l" id="forecastLabel">다음날 전망 (확률)</div>
+      <div class="prob">
+        <div class="nums"><span class="up" id="upNum">–</span><span class="down" id="downNum">–</span></div>
+        <div class="bar"><i id="upBar" style="background:var(--up)"></i><i id="downBar" style="background:var(--down)"></i></div>
+        <div style="display:flex;justify-content:space-between;font-size:.7rem;color:var(--muted);margin-top:6px"><span>▲ 상승</span><span>하락 ▼</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="meta-l">리스크 지수</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="risk-num" id="riskNum">–</div>
+        <span class="pill" id="riskPill">–</span>
+      </div>
+      <div class="bar" style="height:10px;border-radius:999px;background:var(--bg2);overflow:hidden;margin-top:10px"><i id="riskBar" style="display:block;height:100%;width:0"></i></div>
+      <div style="display:flex;justify-content:space-between;font-size:.66rem;color:var(--muted);margin-top:5px"><span>안정 0</span><span>50</span><span>위험 100</span></div>
+    </div>
+  </div>
+
+  <!-- analysis card -->
+  <div class="card" style="margin-top:14px">
+    <div class="tabs" id="anaTabs">
+      <button data-tab="market" class="on">📊 시장 분석</button>
+      <button data-tab="night">🌙 야간선물</button>
+      <button data-tab="strategy">🎯 투자 전략</button>
+      <button data-tab="tech">📈 기술적 분석</button>
+    </div>
+
+    <!-- 시장 분석 -->
+    <div class="tabpane on" data-pane="market">
+      <div class="ai-box">
+        <div class="hd"><b>🤖 AI 시장 요약</b>
+          <button class="btn" id="genSummary">✨ AI로 다시 분석</button>
+        </div>
+        <p id="summaryText"></p>
+      </div>
+      <div class="delta" id="deltaText"></div>
+
+      <div style="margin:18px 0 10px;display:flex;align-items:center;justify-content:space-between">
+        <h3 id="factorTitle">KOSPI 팩터 분석 <span class="sub">6개 카테고리</span></h3>
+        <span class="pill" id="factorOverall"></span>
+      </div>
+      <div class="factor-wrap">
+        <div id="radar"></div>
+        <div>
+          <div class="factor-list" id="factorList"></div>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--good)"></i>70+ 양호</span>
+            <span><i class="dot" style="background:var(--normal)"></i>50–69 보통</span>
+            <span><i class="dot" style="background:var(--caution)"></i>30–49 주의</span>
+            <span><i class="dot" style="background:var(--danger)"></i>0–29 위험</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 투자 전략 -->
+    <div class="tabpane" data-pane="strategy">
+      <div class="ai-box">
+        <div class="hd"><b>🎯 AI 투자 전략</b>
+          <button class="btn primary" id="genStrategy">✨ 전략 생성</button>
+        </div>
+        <p id="strategyText" class="placeholder">현재 지표를 바탕으로 한 매매 전략을 Gemini가 제안합니다. 버튼을 눌러보세요.</p>
+      </div>
+    </div>
+
+    <!-- 기술적 분석 -->
+    <div class="tabpane" data-pane="tech">
+      <div class="ai-box">
+        <div class="hd"><b>📈 AI 기술적 해설</b>
+          <button class="btn primary" id="genTech">✨ 기술 해설 생성</button>
+        </div>
+        <p id="techText" class="placeholder">이동평균선·RSI·볼린저밴드 등 기술적 신호를 Gemini가 풀어서 설명합니다.</p>
+      </div>
+    </div>
+
+    <!-- 야간선물 -->
+    <div class="tabpane" data-pane="night">
+      <div id="nightPane"></div>
+    </div>
+  </div>
+
+  <!-- 마켓맵 -->
+  <div class="section-title">🗺️ 마켓맵 <span class="sub" style="font-weight:500">시총 상위 종목 · 크기=시가총액, 색=등락률</span></div>
+  <div class="card">
+    <div id="marketMap" class="market-map"><p class="placeholder">로딩 중…</p></div>
+    <div class="legend" style="justify-content:center;margin-top:12px">
+      <span><i class="dot" style="background:rgba(79,140,255,.75)"></i>하락</span>
+      <span><i class="dot" style="background:var(--bg2)"></i>보합</span>
+      <span><i class="dot" style="background:rgba(239,68,68,.75)"></i>상승</span>
+    </div>
+  </div>
+
+  <!-- AI debate -->
+  <div class="section-title">🧠 3-AI 토론 <span class="sub" style="font-weight:500">낙관 · 중립 · 비관 관점 교차 분석 → 합의</span></div>
+  <div class="card">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:12px">
+      <button class="btn primary" id="genDebate">✨ 3관점 토론 실행</button>
+    </div>
+    <div class="grid debate-grid" id="debateGrid">
+      <div class="persona opt"><div class="ph"><span class="em">🐂</span>낙관론</div><p class="placeholder" style="text-align:left">대기 중…</p></div>
+      <div class="persona neu"><div class="ph"><span class="em">⚖️</span>중립론</div><p class="placeholder" style="text-align:left">대기 중…</p></div>
+      <div class="persona pes"><div class="ph"><span class="em">🐻</span>비관론</div><p class="placeholder" style="text-align:left">대기 중…</p></div>
+    </div>
+    <div class="consensus" id="consensusBox" style="display:none"></div>
+  </div>
+
+  <!-- sectors -->
+  <div class="section-title">🏭 섹터 & 수급</div>
+  <div class="grid sector-cols">
+    <div class="card"><h3 style="color:var(--up)">▲ 상승 섹터</h3><div id="sectorUp"></div></div>
+    <div class="card"><h3 style="color:var(--down)">▼ 하락 섹터</h3><div id="sectorDown"></div></div>
+    <div class="card"><h3>💰 외인+기관 순매수 TOP</h3><div id="netbuy"></div></div>
+  </div>
+
+  <footer class="foot">
+    <p>본 대시보드는 <b>HB Radar 구조를 학습용으로 재현</b>했습니다. 지수·기술·매크로·야간 지표는 <b>실데이터</b>(FinanceDataReader·yfinance), 수급·섹터는 예시입니다.</p>
+    <p>AI 분석은 Gemini API로 생성됩니다 · 투자 판단의 최종 책임은 본인에게 있습니다.</p>
+    <p style="margin-top:6px">ⓒ StockScience</p>
+  </footer>
+</div>
+
+<!-- settings modal -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2>⚙️ Gemini API 설정</h2>
+    <div class="sub" style="font-size:.78rem;color:var(--muted)">AI 분석 기능을 쓰려면 API 키가 필요합니다.</div>
+    <label>API 키</label>
+    <input type="password" id="apiKeyInput" placeholder="AIza... (Google AI Studio에서 발급)">
+    <label>모델</label>
+    <select id="modelSelect">
+      <option value="gemini-3.5-flash">gemini-3.5-flash (권장·빠름)</option>
+      <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+      <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (고품질·느림)</option>
+    </select>
+    <div class="note">🔒 키는 이 브라우저의 localStorage에만 저장되며 서버로 전송되지 않습니다. 단, <b>클라이언트(브라우저) 키는 개발자도구로 노출</b>될 수 있으니 개인용으로만 쓰고, 공개 배포 시에는 별도 백엔드 프록시를 두세요. 키는 절대 git에 커밋하지 마세요. 발급: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">aistudio.google.com/apikey</a></div>
+    <div class="row">
+      <button class="btn" id="closeModal" style="flex:1">취소</button>
+      <button class="btn primary" id="saveKey" style="flex:1">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   증시 레이더 대시보드 — HB Radar 구조 재현 (학습용)
+   데이터: 2026-06-16 실제 화면값 기반 더미 / AI: Google Gemini API
+   ============================================================ */
+
+/* ---------- 더미 데이터 ---------- */
+const FACTOR_META = [
+  { key:'supply',  label:'수급',   ico:'💵' },
+  { key:'macro',   label:'매크로', ico:'🌐' },
+  { key:'tech',    label:'기술적', ico:'📈' },
+  { key:'senti',   label:'투심',   ico:'🔥' },
+  { key:'event',   label:'이벤트', ico:'📅' },
+  { key:'stat',    label:'통계',   ico:'📊' },
+];
+
+const DATA = {
+  KOSPI: {
+    price: 8726.60, change: 180.62, pct: 2.11,
+    flows: { 외국인: 13806, 기관: 6845, 개인: -20130 },   // 억원
+    condition: 58, conditionLabel: '상승',
+    up: 65, down: 35,
+    risk: 52, riskLabel: '방어적',
+    overall: 58, overallLabel: '중립',
+    summary: '코스피는 외국인(+1.38조원)과 기관(+6,845억원)의 3~4일 연속 동반 순매수에 힘입어 8726.60선까지 상승 흐름을 보이고 있습니다. 미국 시장의 반도체 지수(SOX +1.52%) 강세와 한국 관련 ETF(EWY +7.09%)의 급등이 긍정적 신호를 보내고 있으나, 개인 순매도(-2.01조원)와 빠른 테마 순환으로 단기 변동성에는 주의가 필요합니다. 현재 8753선 돌파 여부가 핵심입니다.',
+    delta: "컨디션 점수 60.0 → 57.9점 (-2.1): 기술적 과열 신호 및 매크로 지표의 일부 부정적 요인 반영. 이전 '강세 가속' → '상승 초입(반등 시도)'로 국면 하향 전환. 리스크 지수 39.8 → 51.6 (+11.8)으로 상향 (고환율 및 미국 인플레이션 우려, 개인 레버리지 증가, 테마 순환 가속화).",
+    factors: {
+      supply: { score:53, desc:'외국인/기관 매매 동향, 공매도, 프로그램 매매 등 자금 흐름 분석. 외국인·기관이 혼조세를 보이며 방향성이 아직 뚜렷하지 않습니다.' },
+      macro:  { score:61, desc:'환율, VIX, 금리, 원자재 등 글로벌 경제 지표 분석. 주요 변수가 안정적 범위에서 움직이나 글로벌 불확실성이 일부 존재합니다.' },
+      tech:   { score:60, desc:'이동평균선, RSI, 볼린저밴드 등 기술적 지표 분석. 이평선 부근 횡보로 돌파 여부 확인이 필요합니다.' },
+      senti:  { score:57, desc:'신용잔고, 투자심리선, 시장 과열/과매도 지표 분석. 극단적 공포·탐욕 신호 없이 중립 수준입니다.' },
+      event:  { score:59, desc:'옵션만기일, 선물포지션, 실적시즌, 리밸런싱 등 이벤트 분석. 옵션만기 전후 변동성 확대 가능성에 유의합니다.' },
+      stat:   { score:59, desc:'시장폭(상승/하락 종목수), 동시매수, 계절성 등 통계적 지표 분석. 시장폭이 뚜렷한 방향성을 보이지 않습니다.' },
+    },
+    sectorUp:  [['금속',4.88],['운송장비·부품',2.31],['일반서비스',1.73],['유통',1.68]],
+    sectorDown:[['기계·장비',-3.55],['IT 서비스',-2.03],['화학',-0.75],['음식료·담배',-0.73]],
+    netbuy:    [['전기·전자',16865],['금융',3179],['금속',874]],
+    map: [{name:'삼성전자',cap:440,pct:-0.14},{name:'SK하이닉스',cap:210,pct:5.61},{name:'LG에너지솔루션',cap:80,pct:0.9},{name:'삼성바이오로직스',cap:70,pct:-1.85},{name:'현대차',cap:52,pct:2.31},{name:'기아',cap:40,pct:1.5},{name:'셀트리온',cap:38,pct:-0.7},{name:'NAVER',cap:34,pct:-1.2},{name:'POSCO홀딩스',cap:30,pct:4.88},{name:'카카오',cap:26,pct:1.1},{name:'삼성SDI',cap:24,pct:3.2},{name:'KB금융',cap:22,pct:0.6}],
+    morning: {
+      condition:61, conditionLabel:'강세 시도', up:68, down:32, risk:46, riskLabel:'중립', overall:60, overallLabel:'중립',
+      summary:'[장 시작 전 예측] 간밤 미국 증시 강세(SOX +1.52%)와 한국 ETF 급등을 반영해 코스피는 갭 상승 출발이 예상됩니다. 외국인 선물 매수 우위가 이어진다면 8,750선 안착을 시도할 수 있으나, 개인 차익 매물과 환율 변동성은 변수입니다. (예시 데이터)',
+      delta:'[아침 기준] 야간 선물 +0.4%. 미국 인플레이션 지표 경계 속 개장 초 변동성 확대 가능. (예시 데이터)',
+      factorAdj:{ supply:3, tech:1, senti:2, macro:-1 },
+    },
+  },
+  KOSDAQ: {
+    price: 1018.67, change: -15.36, pct: -1.49,
+    flows: { 외국인: -2994, 기관: -4554, 개인: 7667 },
+    condition: 44, conditionLabel: '중립',
+    up: 47, down: 53,
+    risk: 58, riskLabel: '방어적',
+    overall: 46, overallLabel: '중립',
+    summary: '코스닥은 외국인·기관 동반 순매도(-7,548억원) 속에 1,018선으로 후퇴했습니다. 대형주 대비 중소형 테마주의 변동성이 크고, 개인 매수세가 지수를 방어하고 있으나 수급 주체가 약해 반등 동력은 제한적입니다. 코스피 대비 상대 약세가 이어지고 있어 보수적 접근이 필요합니다. (예시 데이터)',
+    delta: '컨디션 점수 48.5 → 44.0점 (-4.5): 외국인·기관 동반 이탈과 거래대금 위축 반영. 리스크 지수 53.0 → 58.0 (+5.0)으로 상향. (예시 데이터)',
+    factors: {
+      supply: { score:38, desc:'외국인·기관 동반 순매도로 수급이 가장 약한 구간입니다. 개인 의존도가 높아 변동성이 큽니다. (예시)' },
+      macro:  { score:55, desc:'환율·금리 등 매크로는 코스피와 동일 환경이나, 성장주 비중이 높아 금리 민감도가 큽니다. (예시)' },
+      tech:   { score:42, desc:'주요 이평선 하향 이탈로 단기 추세가 약합니다. 1,010선 지지 여부가 관건입니다. (예시)' },
+      senti:  { score:48, desc:'테마 순환이 빨라 투심이 분산되어 있습니다. 신용잔고 부담이 일부 존재합니다. (예시)' },
+      event:  { score:50, desc:'중소형 실적 시즌 변동성과 수급 이벤트에 민감합니다. (예시)' },
+      stat:   { score:45, desc:'하락 종목 수 우위로 시장폭이 부정적입니다. (예시)' },
+    },
+    sectorUp:  [['제약·바이오',1.92],['2차전지',1.10],['엔터',0.84],['게임',0.51]],
+    sectorDown:[['반도체장비',-2.88],['IT부품',-2.10],['소프트웨어',-1.45],['미디어',-0.92]],
+    netbuy:    [['제약·바이오',640],['엔터',210],['2차전지',95]],
+    map: [{name:'에코프로비엠',cap:30,pct:1.1},{name:'에코프로',cap:22,pct:0.8},{name:'알테오젠',cap:20,pct:-0.85},{name:'HLB',cap:16,pct:-1.59},{name:'리가켐바이오',cap:15,pct:-1.29},{name:'엔켐',cap:12,pct:2.0},{name:'레인보우로보틱스',cap:10,pct:-2.1},{name:'클래시스',cap:9,pct:0.5},{name:'펄어비스',cap:8,pct:0.51},{name:'JYP Ent.',cap:7,pct:0.84}],
+    morning: {
+      condition:46, conditionLabel:'중립', up:49, down:51, risk:56, riskLabel:'방어적', overall:47, overallLabel:'중립',
+      summary:'[장 시작 전 예측] 코스닥은 미국 성장주 흐름에 연동해 보합권 출발이 예상됩니다. 외국인 수급 회복 여부가 1,020선 회복의 관건입니다. (예시 데이터)',
+      delta:'[아침 기준] 야간 선물 약보합. 중소형 테마 변동성 주의. (예시 데이터)',
+      factorAdj:{ supply:2, tech:1 },
+    },
+  },
+};
+
+/* ---------- 상태 ---------- */
+let state = { market:'KOSPI', session:'장마감' };
+
+const FORECAST_LABEL = { '장마감':'다음날 전망 (확률)', '아침':'오늘 장중 전망 (확률)' };
+
+// 세션(아침/장마감)에 따라 데이터를 보정해 반환
+function viewData(){
+  const b = DATA[state.market];
+  if(state.session !== '아침' || !b.morning) return b;
+  const m = b.morning, factors = {};
+  for(const k in b.factors){
+    const adj = (m.factorAdj && m.factorAdj[k]) || 0;
+    factors[k] = { ...b.factors[k], score: Math.max(0, Math.min(100, b.factors[k].score + adj)) };
+  }
+  return { ...b, ...m, factors };
+}
+
+// 야간선물 / 메타 (data.json 로드 시 갱신)
+let NIGHT = { isProxy:true, bias:0, biasLabel:'데이터 없음', items:[], kospi200Night:null,
+  note:'fetch_data.py를 실행해 data.json을 생성하면 실데이터가 표시됩니다.' };
+let META = { asOf:null, isReal:false, supplyReal:false };
+
+/* ---------- 유틸 ---------- */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+function won(v){ const s = v>0?'+':''; return s + v.toLocaleString('ko-KR') + '억'; }
+function grade(score){
+  if(score>=70) return { c:'var(--good)',   t:'양호' };
+  if(score>=50) return { c:'var(--normal)', t:'보통' };
+  if(score>=30) return { c:'var(--caution)',t:'주의' };
+  return { c:'var(--danger)', t:'위험' };
+}
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('on'),3200); }
+
+/* ---------- 렌더: 시장 상단 ---------- */
+function renderMarketTop(){
+  const el = $('#marketTop');
+  el.innerHTML = ['KOSPI','KOSDAQ'].map(mk=>{
+    const d = DATA[mk]; const upcls = d.change>=0?'up':'down'; const arrow = d.change>=0?'▲':'▼';
+    const flows = d.flows ? Object.entries(d.flows).map(([k,v])=>`
+      <div class="flow"><div class="l">${k}</div><div class="v ${v>=0?'up':'down'}">${won(v)}</div></div>`).join('')
+      : `<div class="flow" style="grid-column:1/-1"><div class="l">투자자별 수급</div><div class="v" style="color:var(--muted);font-size:.7rem;font-weight:600">KRX 로그인 연동 필요</div></div>`;
+    return `<div class="card mk">
+      <div class="mk-head">
+        <div class="mk-name"><div class="mk-tag">${mk[0]}</div><div><b>${mk}</b><span>${state.session}</span></div></div>
+        <div class="mk-price"><div class="p">${d.price.toLocaleString('ko-KR',{minimumFractionDigits:2})}</div>
+          <div class="c ${upcls}">${arrow} ${Math.abs(d.change).toFixed(2)} (${d.change>=0?'+':''}${d.pct}%)</div></div>
+      </div>
+      <div>
+        <div style="font-size:.72rem;color:var(--muted);margin-bottom:7px">📊 투자자 동향 (순매수)</div>
+        <div class="flows">${flows}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------- 렌더: 컨디션 링 ---------- */
+function renderRing(score){
+  const g = grade(score); const r=52, c=Math.PI*2*r, frac=score/100, cx=58, cy=58;
+  $('#condRing').innerHTML = `<svg viewBox="0 0 116 116" width="116" height="116">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bg2)" stroke-width="11"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${g.c}" stroke-width="11" stroke-linecap="round"
+      stroke-dasharray="${(frac*c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>
+    <text x="${cx}" y="${cy-2}" text-anchor="middle" dominant-baseline="middle" fill="var(--text)" font-size="26" font-weight="900">${score}</text>
+    <text x="${cx}" y="${cy+18}" text-anchor="middle" fill="var(--muted)" font-size="10">/ 100</text>
+  </svg>`;
+  $('#condNum').textContent = score + '점';
+  $('#condNum').style.color = g.c;
+  $('#condLbl').textContent = viewData().conditionLabel + ' · ' + g.t;
+}
+
+/* ---------- 렌더: 헤드라인 ---------- */
+function renderHeadline(){
+  const d = viewData();
+  renderRing(d.condition);
+  $('#forecastLabel').textContent = FORECAST_LABEL[state.session] || '다음날 전망 (확률)';
+  $('#upNum').textContent = d.up + '%'; $('#downNum').textContent = d.down + '%';
+  $('#upBar').style.width = d.up + '%'; $('#downBar').style.width = d.down + '%';
+  $('#riskNum').textContent = '+' + d.risk;
+  const rg = d.risk>=55?'var(--danger)':d.risk>=45?'var(--caution)':'var(--good)';
+  $('#riskNum').style.color = rg;
+  $('#riskBar').style.width = d.risk + '%'; $('#riskBar').style.background = rg;
+  const pill = $('#riskPill'); pill.textContent = d.riskLabel;
+  pill.style.background = rg; pill.style.color = '#07121f';
+}
+
+/* ---------- 렌더: 레이더 + 팩터 ---------- */
+function renderFactors(){
+  const d = viewData();
+  const facs = FACTOR_META.map(m => ({ ...m, ...d.factors[m.key] }));
+  // radar
+  const size=240, c=size/2, R=86, n=facs.length;
+  const ang=i=>(-90+i*360/n)*Math.PI/180;
+  const pt=(i,r)=>[c+r*Math.cos(ang(i)), c+r*Math.sin(ang(i))];
+  let svg='';
+  [0.25,0.5,0.75,1].forEach(f=>{
+    const p=facs.map((_,i)=>pt(i,R*f).map(v=>v.toFixed(1)).join(',')).join(' ');
+    svg+=`<polygon points="${p}" class="radar-grid"/>`;
+  });
+  facs.forEach((fa,i)=>{
+    const [x,y]=pt(i,R); svg+=`<line x1="${c}" y1="${c}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="radar-axis"/>`;
+    const [lx,ly]=pt(i,R+16); svg+=`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" class="radar-label" text-anchor="middle" dominant-baseline="middle">${fa.label}</text>`;
+  });
+  const dp=facs.map((fa,i)=>pt(i,R*fa.score/100).map(v=>v.toFixed(1)).join(',')).join(' ');
+  svg+=`<polygon points="${dp}" class="radar-data"/>`;
+  facs.forEach((fa,i)=>{ const [x,y]=pt(i,R*fa.score/100); svg+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" class="radar-dot"/>`; });
+  $('#radar').innerHTML = `<svg viewBox="0 0 ${size} ${size}" class="radar-svg">${svg}</svg>`;
+  // list
+  $('#factorList').innerHTML = facs.map(fa=>{
+    const g = grade(fa.score);
+    return `<div class="factor" data-k="${fa.key}">
+      <div class="ft">
+        <span class="fl"><span class="ico">${fa.ico}</span> ${fa.label}</span>
+        <span class="fg" style="background:${g.c};color:#07121f">${g.t}</span>
+      </div>
+      <div class="fs" style="color:${g.c}">${fa.score}</div>
+      <div class="fd">${fa.desc}</div>
+    </div>`;
+  }).join('');
+  $$('#factorList .factor').forEach(f=> f.onclick=()=> f.classList.toggle('open'));
+  // title / overall
+  $('#factorTitle').innerHTML = `${state.market} 팩터 분석 <span class="sub">6개 카테고리</span>`;
+  const og = grade(d.overall);
+  const ov = $('#factorOverall'); ov.textContent = `${d.overallLabel} ${d.overall}`;
+  ov.style.background = og.c; ov.style.color='#07121f';
+}
+
+/* ---------- 렌더: 텍스트 / 섹터 ---------- */
+function renderTexts(){
+  const d = viewData();
+  $('#summaryText').textContent = d.summary;
+  $('#deltaText').innerHTML = '<b>이전 분석 대비 변화</b> · ' + d.delta;
+}
+function renderSectors(){
+  const d = viewData();
+  const rows = (arr,cls)=> arr.map((s,i)=>`<div class="srow"><span class="rk">${i+1}</span><span class="nm">${s[0]}</span><span class="vl ${cls}">${s[1]>=0?'+':''}${s[1]}%</span></div>`).join('');
+  $('#sectorUp').innerHTML = rows(d.sectorUp,'up');
+  $('#sectorDown').innerHTML = rows(d.sectorDown,'down');
+  $('#netbuy').innerHTML = d.netbuy.map(s=>`<div class="srow"><span class="nm">${s[0]}</span><span class="vl up">${won(s[1])}</span></div>`).join('');
+}
+
+function renderAll(){ renderMarketTop(); renderHeadline(); renderFactors(); renderTexts(); renderSectors(); renderMap(); }
+
+/* ---------- 마켓맵 (squarified treemap) ---------- */
+function mapColor(pct){
+  const m = Math.max(-1, Math.min(1, (pct||0)/3));
+  if(m>=0) return `rgba(239,68,68,${(0.14 + 0.56*m).toFixed(2)})`;      // 상승=빨강
+  return `rgba(79,140,255,${(0.14 + 0.56*(-m)).toFixed(2)})`;          // 하락=파랑
+}
+function squarifyTreemap(items, W, H){
+  const nodes = items.filter(d=>d.value>0).slice().sort((a,b)=>b.value-a.value);
+  const total = nodes.reduce((s,n)=>s+n.value,0) || 1;
+  const scale = (W*H)/total;
+  const its = nodes.map(n=>({node:n, area:n.value*scale}));
+  const out = []; let area = {x:0,y:0,w:W,h:H};
+  const worst = (row, side)=>{ const sum=row.reduce((s,r)=>s+r.area,0), mx=Math.max(...row.map(r=>r.area)), mn=Math.min(...row.map(r=>r.area)), s2=sum*sum; return Math.max(side*side*mx/s2, s2/(side*side*mn)); };
+  function layout(row){
+    const sum=row.reduce((s,r)=>s+r.area,0);
+    if(area.w>=area.h){ const cw=sum/area.h; let y=area.y; row.forEach(r=>{ const h=r.area/cw; out.push({x:area.x,y,w:cw,h,...r.node}); y+=h; }); area.x+=cw; area.w-=cw; }
+    else { const rh=sum/area.w; let x=area.x; row.forEach(r=>{ const w=r.area/rh; out.push({x,y:area.y,w,h:rh,...r.node}); x+=w; }); area.y+=rh; area.h-=rh; }
+  }
+  let row=[], i=0;
+  while(i<its.length){
+    const side=Math.min(area.w,area.h), wn=row.concat(its[i]);
+    if(row.length===0 || worst(wn,side)<=worst(row,side)){ row=wn; i++; }
+    else { layout(row); row=[]; }
+  }
+  if(row.length) layout(row);
+  return out;
+}
+function renderMap(){
+  const el = $('#marketMap'); if(!el) return;
+  const arr = DATA[state.market].map || [];
+  if(!arr.length){ el.style.height=''; el.innerHTML='<p class="placeholder">마켓맵 데이터가 없습니다. fetch_data.py 실행 시 생성됩니다.</p>'; return; }
+  const W = Math.max(280, el.clientWidth||900), H = Math.max(300, Math.min(480, Math.round(W*0.52)));
+  const rects = squarifyTreemap(arr.map(s=>({value:s.cap, name:s.name, pct:s.pct})), W, H);
+  el.style.height = H+'px';
+  el.innerHTML = rects.map(r=>{
+    const big = r.w>52 && r.h>30, tiny = r.w>32 && r.h>16;
+    const label = big ? `<div class="mt-n">${r.name}</div><div class="mt-p">${r.pct>=0?'+':''}${r.pct}%</div>`
+                : tiny ? `<div class="mt-n" style="font-size:.58rem">${r.name}</div>` : '';
+    return `<div class="map-tile" title="${r.name} ${r.pct>=0?'+':''}${r.pct}%" style="left:${r.x.toFixed(1)}px;top:${r.y.toFixed(1)}px;width:${r.w.toFixed(1)}px;height:${r.h.toFixed(1)}px;background:${mapColor(r.pct)}">${label}</div>`;
+  }).join('');
+}
+
+/* ============================================================
+   Gemini API 연동
+   ============================================================ */
+const LS_KEY='geminiKey', LS_MODEL='geminiModel';
+function getKey(){ return localStorage.getItem(LS_KEY) || ''; }
+function getModel(){ return localStorage.getItem(LS_MODEL) || 'gemini-3.5-flash'; }
+
+async function callGemini(prompt, { system=null, json=false }={}){
+  const key = getKey();
+  if(!key){ openModal(); throw new Error('NO_KEY'); }
+  const model = getModel();
+  const body = { contents:[{ role:'user', parts:[{ text:prompt }] }], generationConfig:{ temperature:0.75 } };
+  if(system) body.systemInstruction = { parts:[{ text:system }] };
+  if(json) body.generationConfig.responseMimeType = 'application/json';
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json', 'x-goog-api-key':key },
+    body: JSON.stringify(body),
+  });
+  if(!res.ok){
+    let detail=''; try{ detail = (await res.json())?.error?.message || ''; }catch(e){}
+    throw new Error(`Gemini ${res.status}: ${detail||res.statusText}`);
+  }
+  const data = await res.json();
+  const text = (data?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
+  if(!text) throw new Error('빈 응답을 받았습니다.');
+  if(json){ try { return JSON.parse(text); } catch(e){ return JSON.parse(text.replace(/```json|```/g,'').trim()); } }
+  return text;
+}
+
+function dataContext(){
+  const d = viewData();
+  const facs = FACTOR_META.map(m=>`${m.label} ${d.factors[m.key].score}`).join(', ');
+  return `시장: ${state.market} (${state.session})
+지수: ${d.price} (${d.change>=0?'+':''}${d.pct}%)
+투자자 순매수(억원): 외국인 ${d.flows.외국인}, 기관 ${d.flows.기관}, 개인 ${d.flows.개인}
+컨디션 점수: ${d.condition}/100 (${d.conditionLabel})
+다음날 전망: 상승 ${d.up}% vs 하락 ${d.down}%
+리스크 지수: ${d.risk} (${d.riskLabel})
+6팩터 점수: ${facs}
+상승섹터: ${d.sectorUp.map(s=>s[0]).join(', ')} / 하락섹터: ${d.sectorDown.map(s=>s[0]).join(', ')}`;
+}
+
+const SYS = '너는 한국 증시 전문 애널리스트다. 주어진 데이터만 근거로 간결하고 균형 잡힌 분석을 한국어로 제시한다. 과장·확정적 표현을 피하고, 매수·매도 단정 권유는 하지 않는다.';
+
+function busy(btn, on){ btn.disabled=on; btn.dataset.t = btn.dataset.t||btn.innerHTML; btn.innerHTML = on?'<span class="spinner"></span> 분석 중':btn.dataset.t; }
+
+async function genSummary(){
+  const btn=$('#genSummary');
+  try{ busy(btn,true);
+    const txt = await callGemini(`다음 데이터를 바탕으로 오늘 ${state.market} 시장을 3~4문장으로 요약해줘.\n\n${dataContext()}`, { system:SYS });
+    $('#summaryText').textContent = txt; toast('✅ AI 시장 요약 완료');
+  }catch(e){ handleErr(e); } finally{ busy(btn,false); }
+}
+async function genStrategy(){
+  const btn=$('#genStrategy'); const el=$('#strategyText');
+  try{ busy(btn,true); el.classList.remove('placeholder'); el.textContent='…';
+    const txt = await callGemini(`다음 데이터를 근거로 단기(1~5일) 투자 전략을 제시해줘. 시나리오별(상승 지속 / 조정) 대응과 주목 섹터를 포함해 5문장 이내로.\n\n${dataContext()}`, { system:SYS });
+    el.textContent = txt; toast('✅ 투자 전략 생성 완료');
+  }catch(e){ el.classList.add('placeholder'); el.textContent='생성 실패 — 다시 시도해 주세요.'; handleErr(e); } finally{ busy(btn,false); }
+}
+async function genTech(){
+  const btn=$('#genTech'); const el=$('#techText');
+  try{ busy(btn,true); el.classList.remove('placeholder'); el.textContent='…';
+    const d=DATA[state.market];
+    const txt = await callGemini(`${state.market} 기술적 팩터 점수: 기술적 ${d.factors.tech.score}, 수급 ${d.factors.supply.score}, 통계 ${d.factors.stat.score}. 이동평균선·RSI·볼린저밴드·거래량 관점에서 현재 국면을 4문장 이내로 해설해줘.\n\n${dataContext()}`, { system:SYS });
+    el.textContent = txt; toast('✅ 기술적 해설 완료');
+  }catch(e){ el.classList.add('placeholder'); el.textContent='생성 실패 — 다시 시도해 주세요.'; handleErr(e); } finally{ busy(btn,false); }
+}
+async function genDebate(){
+  const btn=$('#genDebate');
+  try{ busy(btn,true);
+    const obj = await callGemini(
+`너는 3명의 애널리스트 패널이다. 아래 데이터에 대해 낙관(bull)·중립(neutral)·비관(bear) 관점에서 각각 독립적으로 분석한 뒤, 교차 토론을 거친 합의를 도출하라.
+반드시 아래 JSON 형식으로만 답하라(각 값은 한국어 2~3문장):
+{"optimistic":"...","neutral":"...","pessimistic":"...","consensus":"..."}
+
+${dataContext()}`, { system:SYS, json:true });
+    const cards = $$('#debateGrid .persona p');
+    cards[0].textContent = String(obj.optimistic||'-'); cards[0].classList.remove('placeholder');
+    cards[1].textContent = String(obj.neutral||'-');    cards[1].classList.remove('placeholder');
+    cards[2].textContent = String(obj.pessimistic||'-');cards[2].classList.remove('placeholder');
+    const cb=$('#consensusBox'); cb.style.display='block';
+    cb.innerHTML = '<b>🤝 합의 결론</b><p class="consensus-body" style="margin-top:6px;font-size:.88rem;white-space:pre-line"></p>';
+    cb.querySelector('.consensus-body').textContent = String(obj.consensus||'-');
+    toast('✅ 3-AI 토론 완료');
+  }catch(e){ handleErr(e); } finally{ busy(btn,false); }
+}
+function handleErr(e){
+  if(e.message==='NO_KEY'){ toast('⚙️ 먼저 Gemini API 키를 등록하세요'); return; }
+  console.error(e); toast('⚠️ ' + e.message);
+}
+
+/* ============================================================
+   이벤트 바인딩
+   ============================================================ */
+// 시장/세션 토글
+$('#marketSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return;
+  $$('#marketSeg button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); state.market=b.dataset.mk; renderAll(); resetAI(); });
+$('#sessionSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return;
+  $$('#sessionSeg button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); state.session=b.dataset.ss; renderAll(); resetAI(); });
+
+// 시장/세션 전환 시 이전에 생성된 AI 결과를 초기화 (다른 시장의 낡은 내용 방지)
+function resetAI(){
+  const sp=$('#strategyText'); sp.className='placeholder'; sp.textContent='현재 지표를 바탕으로 한 매매 전략을 Gemini가 제안합니다. 버튼을 눌러보세요.';
+  const tp=$('#techText'); tp.className='placeholder'; tp.textContent='이동평균선·RSI·볼린저밴드 등 기술적 신호를 Gemini가 풀어서 설명합니다.';
+  $$('#debateGrid .persona p').forEach(p=>{ p.className='placeholder'; p.style.textAlign='left'; p.textContent='대기 중…'; });
+  const cb=$('#consensusBox'); cb.style.display='none'; cb.innerHTML='';
+}
+// 탭
+$('#anaTabs').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return;
+  $$('#anaTabs button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+  $$('.tabpane').forEach(p=>p.classList.toggle('on', p.dataset.pane===b.dataset.tab)); });
+// AI 버튼
+$('#genSummary').onclick=genSummary; $('#genStrategy').onclick=genStrategy;
+$('#genTech').onclick=genTech; $('#genDebate').onclick=genDebate;
+
+// 테마
+function applyTheme(t){ document.documentElement.dataset.theme=t; $('#themeBtn').textContent = t==='light'?'☀️':'🌙'; localStorage.setItem('theme',t); }
+$('#themeBtn').onclick=()=> applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
+
+// 설정 모달
+function openModal(){ $('#apiKeyInput').value=getKey(); $('#modelSelect').value=getModel(); $('#modalBg').classList.add('on'); }
+function closeModal(){ $('#modalBg').classList.remove('on'); }
+$('#settingsBtn').onclick=openModal; $('#closeModal').onclick=closeModal;
+$('#modalBg').addEventListener('click', e=>{ if(e.target===$('#modalBg')) closeModal(); });
+$('#saveKey').onclick=()=>{
+  localStorage.setItem(LS_KEY, $('#apiKeyInput').value.trim());
+  localStorage.setItem(LS_MODEL, $('#modelSelect').value);
+  updateKeyDot(); closeModal(); toast('✅ 저장되었습니다');
+};
+
+/* ============================================================
+   실데이터 로드 (data.json) — fetch_data.py가 생성
+   ============================================================ */
+async function fetchData(){
+  const cands = ['data.json'];
+  for(const u of cands){
+    try { const r = await fetch(u + '?ts=' + Date.now(), { cache:'no-store' }); if(r.ok) return await r.json(); }
+    catch(e){}
+  }
+  throw new Error('data.json 없음');
+}
+function mergeMarket(dst, src){
+  for(const k in src){
+    const v = src[k];
+    if(k==='flows'){ if(v!==undefined) dst.flows = v; continue; }   // 실데이터 null이면 '연동 필요' 표시(더미 숨김)
+    if(v===null || v===undefined) continue;
+    if(k==='factors'){ for(const f in v){ if(v[f]) dst.factors[f] = Object.assign({}, dst.factors[f], v[f]); } }
+    else if(k==='morning'){ dst.morning = Object.assign({}, dst.morning, v); }
+    else dst[k] = v;
+  }
+}
+async function loadRealData(announce=true){
+  try {
+    const real = await fetchData();
+    const prevAsOf = META.asOf;
+    ['KOSPI','KOSDAQ'].forEach(mk => { if(real[mk]) mergeMarket(DATA[mk], real[mk]); });
+    if(real.nightFutures) NIGHT = real.nightFutures;
+    if(real.meta) META = real.meta;
+    renderAll(); renderNight(); renderMetaBadge();
+    if(announce || (META.asOf && META.asOf !== prevAsOf)) toast('🟢 실데이터 갱신 · ' + (META.asOf || ''));
+  } catch(e){ if(!META.isReal){ META.isReal = false; renderMetaBadge(); } /* 실패 시 기존값 유지 */ }
+}
+function renderMetaBadge(){
+  const b = $('#dataBadge'); if(!b) return;
+  if(META && META.isReal){
+    b.style.color = 'var(--good)'; b.style.borderColor = 'var(--good)'; b.style.borderStyle = 'solid';
+    b.textContent = '🟢 실데이터 · ' + (META.asOf || '') + (META.supplyReal ? '' : ' (수급·섹터는 예시)');
+  } else {
+    b.style.color = ''; b.style.borderColor = ''; b.style.borderStyle = '';
+    b.textContent = '⚠ 예시(더미) 데이터';
+  }
+}
+function renderNight(){
+  const n = NIGHT, el = $('#nightPane'); if(!el) return;
+  if(!n || !n.items || !n.items.length){
+    el.innerHTML = '<p class="placeholder">야간선물 데이터가 없습니다. fetch_data.py를 실행해 data.json을 생성하세요.</p>'; return;
+  }
+  const bc = n.bias>0.3 ? 'var(--up)' : n.bias<-0.3 ? 'var(--down)' : 'var(--muted)';
+  const items = n.items.map(it=>{
+    const p = it.pct, cls = p==null ? '' : (p>=0?'up':'down'), arr = p==null ? '' : (p>=0?'▲':'▼');
+    return `<div class="night-item"><div class="nm">${it.name}</div><div class="tk">${it.ticker}</div>
+      <div class="vl">${it.value==null ? '—' : Number(it.value).toLocaleString('ko-KR')}</div>
+      <div class="pc ${cls}">${p==null ? '' : arr + ' ' + (p>=0?'+':'') + p + '%'}</div></div>`;
+  }).join('');
+  const saved = localStorage.getItem('k200night');
+  const k200 = n.kospi200Night!=null ? Number(n.kospi200Night).toLocaleString('ko-KR') : saved;
+  el.innerHTML = `
+    <div class="night-bias">
+      <div>
+        <div class="meta-l">야간 종합 신호 (해외 지표 기반 추정)</div>
+        <div class="bignum" style="color:${bc}">${n.bias>0?'+':''}${n.bias}p</div>
+        <div style="font-size:.84rem;font-weight:700;color:${bc}">${n.biasLabel} → 다음날 ${n.bias>0.3?'갭 상승':n.bias<-0.3?'갭 하락':'보합권'} 출발 가능성</div>
+      </div>
+    </div>
+    <div class="night-grid">${items}</div>
+    <div class="night-manual">
+      <span>코스피200 야간선물(실시간) 수동 입력:</span>
+      <input id="k200input" type="number" step="0.01" placeholder="예: 405.20" value="${saved||''}">
+      <button class="btn" id="k200save">적용</button>
+      ${k200 ? `<span class="pill" style="background:var(--accent);color:#07121f">현재 ${k200}</span>` : ''}
+    </div>
+    <div class="night-note">⚠ ${n.note}</div>`;
+  const sv = $('#k200save');
+  if(sv) sv.onclick = ()=>{ const v = $('#k200input').value.trim(); if(v) { localStorage.setItem('k200night', v); toast('✅ 야간선물 값 저장'); } else localStorage.removeItem('k200night'); renderNight(); };
+}
+
+/* ---------- init ---------- */
+function updateKeyDot(){ const dot=$('#keyDot'); if(dot) dot.style.display = getKey() ? 'none' : 'block'; }
+applyTheme(localStorage.getItem('theme') || 'dark');
+renderAll();
+renderNight();
+renderMetaBadge();
+updateKeyDot();
+loadRealData();
+// 자동 새로고침: 열어둔 대시보드가 새 data.json(매일 자동 갱신)을 반영
+document.addEventListener('visibilitychange', () => { if(!document.hidden) loadRealData(false); });
+setInterval(() => loadRealData(false), 15 * 60 * 1000);
+let _mapRz; window.addEventListener('resize', () => { clearTimeout(_mapRz); _mapRz = setTimeout(renderMap, 200); });
+</script>
+</body>
+</html>

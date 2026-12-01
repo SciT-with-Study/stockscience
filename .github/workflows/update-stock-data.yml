@@ -1,0 +1,45 @@
+name: Update stock data
+
+# data.json 을 실데이터로 자동 갱신 → 커밋·푸시
+on:
+  schedule:
+    - cron: '45 6 * * 1-5'    # 15:45 KST · 한국 장 마감 후
+    - cron: '45 21 * * 1-5'   # 06:45 KST(다음날) · 미국 장 마감 후
+  workflow_dispatch:           # Actions 탭에서 수동 실행 버튼
+
+permissions:
+  contents: write              # data.json 커밋/푸시 권한
+
+concurrency:
+  group: update-stock-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install --quiet finance-datareader yfinance pandas
+        # pykrx(수급)는 KRX 로그인이 필요해 클라우드에선 생략 → 수급은 중립 추정으로 표시됨
+
+      - name: Fetch real market data
+        run: python fetch_data.py
+
+      - name: Commit & push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          if git diff --staged --quiet; then
+            echo "변경 없음 — 커밋 생략"
+          else
+            git commit -m "chore: 증시 데이터 자동 갱신 ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+            git pull --rebase
+            git push
+          fi
