@@ -110,6 +110,8 @@
   .mk-price .p { font-size: 1.35rem; font-weight: 900; letter-spacing: -.5px; }
   .mk-price .c { font-size: .82rem; font-weight: 700; }
   .flows { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .asof-note { margin-left: 6px; font-size: .66rem; font-weight: 600; color: var(--muted); background: var(--bg2); border: 1px solid var(--border); padding: 1px 6px; border-radius: 6px; vertical-align: 1px; }
+  .asof-note[hidden] { display: none; }
   .flow { background: var(--bg2); border: 1px solid var(--border); border-radius: 11px; padding: 9px; text-align: center; }
   .flow .l { font-size: .68rem; color: var(--muted); margin-bottom: 3px; }
   .flow .v { font-size: .82rem; font-weight: 800; }
@@ -382,7 +384,7 @@
   </div>
 
   <!-- 마켓맵 -->
-  <div class="section-title">🗺️ 마켓맵 <span class="sub" style="font-weight:500">시총 상위 종목 · 크기=시가총액, 색=등락률</span></div>
+  <div class="section-title">🗺️ 마켓맵 <span class="sub" style="font-weight:500">시총 상위 종목 · 크기=시가총액, 색=등락률</span><span id="mapAsOf" class="asof-note" hidden></span></div>
   <div class="card">
     <div id="marketMap" class="market-map"><p class="placeholder">로딩 중…</p></div>
     <div class="legend" style="justify-content:center;margin-top:12px">
@@ -545,6 +547,12 @@ let META = { asOf:null, isReal:false, supplyReal:false };
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 function won(v){ const s = v>0?'+':''; return s + v.toLocaleString('ko-KR') + '억'; }
+/* 기준일이 지수 날짜와 다를 때만 「12월 1일 기준」 (같거나 없으면 빈 문자열) */
+function asOfNote(iso, base){
+  if(!iso || !base || iso===base) return '';
+  const p = String(iso).split('-'); if(p.length!==3) return '';
+  return (+p[1]) + '월 ' + (+p[2]) + '일 기준';
+}
 function grade(score){
   if(score>=70) return { c:'var(--good)',   t:'양호' };
   if(score>=50) return { c:'var(--normal)', t:'보통' };
@@ -568,7 +576,7 @@ function renderMarketTop(){
           <div class="c ${upcls}">${arrow} ${Math.abs(d.change).toFixed(2)} (${d.change>=0?'+':''}${d.pct}%)</div></div>
       </div>
       <div>
-        <div style="font-size:.72rem;color:var(--muted);margin-bottom:7px">📊 투자자 동향 (순매수)</div>
+        <div style="font-size:.72rem;color:var(--muted);margin-bottom:7px">📊 투자자 동향 (순매수)${d.flows && asOfNote(d.flowsDate, d.date) ? `<span class="asof-note">${asOfNote(d.flowsDate, d.date)}</span>` : ''}</div>
         <div class="flows">${flows}</div>
       </div>
     </div>`;
@@ -692,6 +700,8 @@ function squarifyTreemap(items, W, H){
 function renderMap(){
   const el = $('#marketMap'); if(!el) return;
   const arr = DATA[state.market].map || [];
+  const mn = $('#mapAsOf');
+  if(mn){ const t = arr.length ? asOfNote(DATA[state.market].mapDate, DATA[state.market].date) : ''; mn.textContent = t; mn.hidden = !t; }
   if(!arr.length){ el.style.height=''; el.innerHTML='<p class="placeholder">마켓맵 데이터가 없습니다. fetch_data.py 실행 시 생성됩니다.</p>'; return; }
   const W = Math.max(280, el.clientWidth||900), H = Math.max(300, Math.min(480, Math.round(W*0.52)));
   const rects = squarifyTreemap(arr.map(s=>({value:s.cap, name:s.name, pct:s.pct})), W, H);
@@ -851,6 +861,7 @@ function mergeMarket(dst, src){
   for(const k in src){
     const v = src[k];
     if(k==='flows'){ if(v!==undefined) dst.flows = v; continue; }   // 실데이터 null이면 '연동 필요' 표시(더미 숨김)
+    if(k==='flowsDate' || k==='mapDate'){ dst[k] = v || null; continue; }   // 기준일(지수 날짜와 다르면 「○월 ○일 기준」)
     if(v===null || v===undefined) continue;
     if(k==='factors'){ for(const f in v){ if(v[f]) dst.factors[f] = Object.assign({}, dst.factors[f], v[f]); } }
     else if(k==='morning'){ dst.morning = Object.assign({}, dst.morning, v); }
