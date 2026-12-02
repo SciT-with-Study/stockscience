@@ -883,7 +883,8 @@ function renderMetaBadge(){
   const b = $('#dataBadge'); if(!b) return;
   if(META && META.isReal){
     b.style.color = 'var(--good)'; b.style.borderColor = 'var(--good)'; b.style.borderStyle = 'solid';
-    b.textContent = '🟢 실데이터 · ' + (META.asOf || '') + (META.supplyReal ? '' : ' (수급·섹터는 예시)');
+    const hasFlows = META.supplyReal || ['KOSPI','KOSDAQ'].some(mk => DATA[mk].flows && DATA[mk].flowsDate);   // 기준일이 달라도 수급은 실제 값
+    b.textContent = '🟢 실데이터 · ' + (META.asOf || '') + (hasFlows ? '' : ' (수급·섹터는 예시)');
   } else {
     b.style.color = ''; b.style.borderColor = ''; b.style.borderStyle = '';
     b.textContent = '⚠ 예시(더미) 데이터';
