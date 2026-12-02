@@ -174,7 +174,20 @@ def fetch_market_map(market, top=45):
                  'cap': int(r['Marcap']), 'pct': round(float(r['ChagesRatio']), 2)}
                 for _, r in df.iterrows()]
     except Exception as e:
-        print('  [마켓맵] 실패:', repr(e)[:120], file=sys.stderr)
+        print('  [마켓맵] FDR 실패:', repr(e)[:120], file=sys.stderr)
+    # 예비 경로: KRX 로그인(pykrx)이 되면 같은 값을 KRX 에서 직접 받는다.
+    if not (os.environ.get('KRX_ID') and os.environ.get('KRX_PW')):
+        return None
+    try:
+        from pykrx import stock
+        d = stock.get_nearest_business_day_in_a_week()
+        df = stock.get_market_ohlcv(d, market=market)
+        df = df[df['시가총액'] > 0].sort_values('시가총액', ascending=False).head(top)
+        return [{'name': str(stock.get_market_ticker_name(code)), 'code': str(code),
+                 'cap': int(r['시가총액']), 'pct': round(float(r['등락률']), 2)}
+                for code, r in df.iterrows()]
+    except Exception as e:
+        print('  [마켓맵] pykrx 실패:', repr(e)[:120], file=sys.stderr)
         return None
 
 def fetch_supply(market):
@@ -210,7 +223,7 @@ def build_market(name, idx_ticker, g, typical_flow):
 
     f = {
         'supply': supply_demand_score((flows['외국인']*1e8 if flows else 0),
-                                      (flows['기관']*1e8 if flows else 0), typical) if supply_real else 50,
+                                      (flows['기관']*1e8 if flows else 0), typical_flow) if supply_real else 50,
         'macro':  macro_score(krw_p or 0, us10y_bps, sp or 0, nq or 0),
         'tech':   technical_score(idx['closes']),
         'senti':  sentiment_score(vix, idx['ret5']),
