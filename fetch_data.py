@@ -133,17 +133,84 @@ FACTOR_DESC = {
 # ============================================================
 # 데이터 수집
 # ============================================================
-def fetch_index(ticker):
-    """FinanceDataReader로 지수 OHLCV. closes(list), price, pct, ret5 반환."""
+def _kst_now():
+    """한국 시각(PC·GitHub Actions 시간대와 무관)."""
+    return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).replace(tzinfo=None)
+
+# 지수별 예비 소스 표기 (FDR 기본 KS11/KQ11 은 당일 봉이 늦게 붙는 일이 있다 — 2026-12-02 확인)
+_IDX_ALT = {
+    'KS11': {'naver': 'NAVER:KOSPI',  'yahoo': '^KS11', 'krx': '1001'},
+    'KQ11': {'naver': 'NAVER:KOSDAQ', 'yahoo': '^KQ11', 'krx': '2001'},
+}
+
+def _series_fdr(symbol, start):
     import FinanceDataReader as fdr
+    s = fdr.DataReader(symbol, start)['Close'].dropna()
+    return {i.strftime('%Y-%m-%d'): float(v) for i, v in s.items()}
+
+def _series_yahoo(symbol, start):
+    import yfinance as yf
+    s = yf.Ticker(symbol).history(start=start, interval='1d', auto_adjust=False)['Close'].dropna()
+    return {i.strftime('%Y-%m-%d'): float(v) for i, v in s.items()}
+
+def _series_krx(code, start):
+    if not (os.environ.get('KRX_ID') and os.environ.get('KRX_PW')):
+        return {}
+    from pykrx import stock
+    df = stock.get_index_ohlcv(start.replace('-', ''), _kst_now().strftime('%Y%m%d'), code)
+    s = df['종가'].dropna()
+    return {i.strftime('%Y-%m-%d'): float(v) for i, v in s.items() if float(v) > 0}
+
+def fetch_index(ticker):
+    """지수 종가 시계열. 기본은 FinanceDataReader(KS11/KQ11).
+    한국 평일 09:00 이후인데 마지막 날짜가 오늘보다 뒤처지면 NAVER(FDR)·yfinance·pykrx 순으로 더 받아
+    마지막 날짜가 가장 최신인 소스를 채택하고, FDR 시계열 뒤에 그 소스의 더 최신 봉만 덧붙인다
+    (차트·이동평균은 FDR 시계열 그대로 → 기존 계산 유지). 진짜 휴장일엔 모든 소스가 전 거래일을 준다.
+    closes(list), price, pct, ret5, date, src 반환."""
     start = (datetime.date.today() - datetime.timedelta(days=160)).strftime('%Y-%m-%d')
-    df = fdr.DataReader(ticker, start)
-    closes = [float(x) for x in df['Close'].dropna().tolist()]
+    now = _kst_now(); today = now.strftime('%Y-%m-%d')
+    base, base_src = {}, None
+    try:
+        base, base_src = _series_fdr(ticker, start), f'FDR {ticker}'
+    except Exception as e:
+        print(f'  [지수] FDR {ticker} 실패:', repr(e)[:120], file=sys.stderr)
+    last = max(base) if base else ''
+    best, best_src = base, base_src
+    tried = []
+    if (not base) or (last < today and now.weekday() < 5 and now.hour >= 9):
+        alt = _IDX_ALT.get(ticker, {})
+        for kind, fn in (('naver', _series_fdr), ('yahoo', _series_yahoo), ('krx', _series_krx)):
+            sym = alt.get(kind)
+            if not sym: continue
+            label = {'naver': f'FDR {sym}', 'yahoo': f'yfinance {sym}', 'krx': f'pykrx {sym}'}[kind]
+            try:
+                s = fn(sym, start)
+            except Exception as e:
+                print(f'  [지수] {label} 실패:', repr(e)[:120], file=sys.stderr); continue
+            if not s: continue
+            tried.append(f'{label}={max(s)}')
+            if max(s) > (max(best) if best else ''):
+                best, best_src = s, label
+            if max(best) >= today: break
+    if not best:
+        raise RuntimeError(f'{ticker} 지수: 모든 소스 실패')
+    if best is base:
+        merged, src = base, base_src
+    elif base:
+        merged = dict(base)
+        merged.update({d: v for d, v in best.items() if d > last})     # FDR 뒤에 최신 봉만 덧붙임
+        src = f'{base_src} + {best_src}({", ".join(d for d in sorted(best) if d > last)})'
+    else:
+        merged, src = best, best_src
+    if tried:
+        src += f' [확인: {base_src}={last or "실패"}, ' + ', '.join(tried) + ']'
+    dates = sorted(merged)
+    closes = [merged[d] for d in dates]
     price = closes[-1]
     pct = (closes[-1]/closes[-2]-1)*100 if len(closes) >= 2 else 0.0
     ret5 = (closes[-1]/closes[-6]-1)*100 if len(closes) >= 6 else 0.0
     return {'closes': closes, 'price': round(price, 2), 'pct': round(pct, 2), 'ret5': round(ret5, 2),
-            'date': df['Close'].dropna().index[-1].strftime('%Y-%m-%d')}
+            'date': dates[-1], 'src': src}
 
 def fetch_global():
     """yfinance 일괄 수집 → {key:{value,pct}}."""
@@ -251,8 +318,8 @@ def build_market(name, idx_ticker, g, typical_flow, prev=None):
     us10y_bps = round((g['us10y']['value'] or 0) * (g['us10y']['pct'] or 0), 1)
 
     f = {
-        'supply': supply_demand_score((flows['외국인']*1e8 if flows else 0),
-                                      (flows['기관']*1e8 if flows else 0), typical_flow) if supply_real else 50,
+        'supply': supply_demand_score(((flows.get('외국인') or 0)*1e8 if flows else 0),
+                                      ((flows.get('기관') or 0)*1e8 if flows else 0), typical_flow) if supply_real else 50,
         'macro':  macro_score(krw_p or 0, us10y_bps, sp or 0, nq or 0),
         'tech':   technical_score(idx['closes']),
         'senti':  sentiment_score(vix, idx['ret5']),
@@ -267,13 +334,21 @@ def build_market(name, idx_ticker, g, typical_flow, prev=None):
     cond_m = _clamp(round(cond + bias*1.5))
     up_m = up_probability(cond_m)
 
-    summary = (f"{name} {idx['price']:,} ({idx['pct']:+}%). 종합 컨디션 {cond}점({cond_label(cond)}). "
-               f"야간 S&P선물 {g['sp_fut']['pct']:+}%·SOX {sox:+}%, USD/KRW {krw:,.1f}({krw_p:+}%). "
+    # 외부 값(yfinance·pykrx)은 None 일 수 있다 → _fs 로 포맷하고 모르는 항목은 문장에서 뺀다
+    night = _join_known([('야간 S&P선물', _fs(g['sp_fut']['pct'], '+', '%')), ('SOX', _fs(sox, '+', '%'))])
+    krw_s = _fs(krw, ',.1f')
+    if krw_s != '-':
+        krw_s += f"({_fs(krw_p, '+', '%')})" if krw_p is not None else ''
+    night = ', '.join(x for x in (night, f'USD/KRW {krw_s}' if krw_s != '-' else '') if x)
+    summary = (f"{name} {_fs(idx['price'], ',')} ({_fs(idx['pct'], '+', '%')}). 종합 컨디션 {cond}점({cond_label(cond)}). "
+               + (f"{night}. " if night else '') +
                f"기술적 {f['tech']}·매크로 {f['macro']}·투심 {f['senti']} 수준. (실데이터 자동 요약)")
-    if supply_real:
-        summary += f" 외국인 {flows['외국인']:+,}억·기관 {flows['기관']:+,}억."
-    elif flows is not None:
-        summary += f" (수급은 {_md(flows_date)} 기준: 외국인 {flows['외국인']:+,}억·기관 {flows['기관']:+,}억, 점수엔 미반영)"
+    fl_s = _join_known([('외국인', _fs((flows or {}).get('외국인'), '+,', '억')),
+                        ('기관', _fs((flows or {}).get('기관'), '+,', '억'))]) if flows else ''
+    if supply_real and fl_s:
+        summary += f" {fl_s}."
+    elif flows is not None and fl_s:
+        summary += f" (수급은 {_md(flows_date)} 기준: {fl_s}, 점수엔 미반영)"
 
     if supply_real:
         supply_note = ''
@@ -292,7 +367,8 @@ def build_market(name, idx_ticker, g, typical_flow, prev=None):
         'risk': risk, 'riskLabel': risk_label(risk),
         'overall': cond, 'overallLabel': overall_label(cond),
         'summary': summary,
-        'delta': f"실데이터 기준 · 현재 리스크 {risk}({risk_label(risk)}). 야간 종합 신호 {bias:+.1f}p({night_label(bias)}). (전일 대비 비교는 누적 데이터 축적 시 제공)",
+        'delta': f"실데이터 기준 · 현재 리스크 {risk}({risk_label(risk)}). 야간 종합 신호 {_fs(bias, '+.1f', 'p')}({night_label(bias)}). (전일 대비 비교는 누적 데이터 축적 시 제공)",
+        'indexSrc': idx.get('src'),                               # 지수 출처(FDR 기본, 뒤처지면 예비 소스로 보충)
         'factors': factors,
         'sectorUp': None, 'sectorDown': None, 'netbuy': None,   # KRX 필요 → 대시보드 더미 유지
         'map': mp,                                              # 마켓맵: 시총 상위 종목(실데이터)
@@ -301,14 +377,30 @@ def build_market(name, idx_ticker, g, typical_flow, prev=None):
             'condition': cond_m, 'conditionLabel': cond_label(cond_m),
             'up': up_m, 'down': 100-up_m, 'risk': risk, 'riskLabel': risk_label(risk),
             'overall': cond_m, 'overallLabel': overall_label(cond_m),
-            'summary': (f"[장 시작 전 예측] 야간 S&P선물 {g['sp_fut']['pct']:+}%, 나스닥선물 {g['nq_fut']['pct']:+}%, "
-                        f"SOX {sox:+}%, USD/KRW {krw_p:+}%. 종합 야간 신호 {bias:+.1f}p → "
+            'summary': ("[장 시작 전 예측] " +
+                        (lambda s: f"{s}. " if s else '')(_join_known([
+                            ('야간 S&P선물', _fs(g['sp_fut']['pct'], '+', '%')),
+                            ('나스닥선물', _fs(g['nq_fut']['pct'], '+', '%')),
+                            ('SOX', _fs(sox, '+', '%')), ('USD/KRW', _fs(krw_p, '+', '%'))], ', ')) +
+                        f"종합 야간 신호 {_fs(bias, '+.1f', 'p')} → "
                         f"{'갭 상승' if bias>0.3 else '갭 하락' if bias<-0.3 else '보합권'} 출발 예상. (실데이터 추정)"),
-            'delta': f"[아침 기준] 야간 종합 바이어스 {bias:+.1f}p({night_label(bias)}).",
+            'delta': f"[아침 기준] 야간 종합 바이어스 {_fs(bias, '+.1f', 'p')}({night_label(bias)}).",
             'factorAdj': {'macro': int(_clamp(bias*2, -8, 8)), 'senti': int(_clamp(bias, -5, 5))},
         },
         '_supplyReal': supply_real, '_flowsSrc': flows_src, '_mapSrc': map_src,
     }
+
+def _fs(v, spec='', suffix='', none='-'):
+    """None·NaN·문자열 등 외부 값도 예외 없이 포맷. 못 쓰면 none('-')."""
+    try:
+        if v is None or (isinstance(v, float) and math.isnan(v)): return none
+        return format(v, spec) + suffix
+    except Exception:
+        return none
+
+def _join_known(parts, sep='·'):
+    """(라벨, 값문자열) 중 값이 '-' 가 아닌 것만 이어 붙인다."""
+    return sep.join(f'{lab} {val}' for lab, val in parts if val != '-')
 
 def _md(iso):
     """'2026-12-01' → '12월 1일'."""
@@ -350,7 +442,7 @@ def main():
     data = {
         'meta': {
             'asOf': datetime.datetime.now().strftime('%Y-%m-%d %H:%M'),
-            'source': 'FinanceDataReader(KS11/KQ11) + yfinance(ES=F/NQ=F/^SOX/^VIX/^TNX/KRW=X)',
+            'source': 'FinanceDataReader(KS11/KQ11, 뒤처지면 NAVER·yfinance·pykrx 로 당일 봉 보충) + yfinance(ES=F/NQ=F/^SOX/^VIX/^TNX/KRW=X)',
             'isReal': True,
         },
         'KOSPI':  build_market('KOSPI',  'KS11', g, typical_flow=1.0e12, prev=prev.get('KOSPI')),
@@ -364,9 +456,11 @@ def main():
     with open(out, 'w', encoding='utf-8') as fp:
         json.dump(data, fp, ensure_ascii=False, indent=2)
     print(f'✅ 저장: {out}')
-    print(f"   KOSPI {data['KOSPI']['price']} ({data['KOSPI']['pct']:+}%) 컨디션 {data['KOSPI']['condition']} / "
+    print(f"   KOSPI {data['KOSPI']['price']} ({_fs(data['KOSPI']['pct'], '+', '%')}) 컨디션 {data['KOSPI']['condition']} / "
           f"KOSDAQ {data['KOSDAQ']['price']} 컨디션 {data['KOSDAQ']['condition']} / "
-          f"야간신호 {data['nightFutures']['bias']:+}p ({data['nightFutures']['biasLabel']})")
+          f"야간신호 {_fs(data['nightFutures']['bias'], '+', 'p')} ({data['nightFutures']['biasLabel']})")
+    for mk in ('KOSPI', 'KOSDAQ'):
+        print(f"   {mk} 지수 {data[mk]['date']} 출처: {data[mk].get('indexSrc')}")
     def _state(mk):
         m = data[mk]; fs, ms = srcs[mk]
         if fs == 'new':
