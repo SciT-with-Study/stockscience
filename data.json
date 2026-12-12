@@ -1,6 +1,6 @@
 {
   "meta": {
-    "asOf": "2026-12-11 23:57",
+    "asOf": "2026-12-12 11:30",
     "source": "FinanceDataReader(KS11/KQ11, 뒤처지면 NAVER·yfinance·pykrx 로 당일 봉 보충) + yfinance(ES=F/NQ=F/^SOX/^VIX/^TNX/KRW=X)",
     "isReal": true,
     "supplyReal": true
@@ -16,16 +16,16 @@
       "개인": 23707
     },
     "flowsDate": "2026-12-11",
-    "condition": 25,
+    "condition": 28,
     "conditionLabel": "약세",
-    "up": 18,
-    "down": 82,
+    "up": 21,
+    "down": 79,
     "risk": 40,
     "riskLabel": "공격적",
-    "overall": 25,
+    "overall": 28,
     "overallLabel": "위험",
-    "summary": "KOSPI 5,064.32 (-5.36%). 종합 컨디션 25점(약세). 야간 S&P선물 +0.42%·SOX +4.24%, USD/KRW 1,325.0(+0.6%). 기술적 28·매크로 48·투심 37 수준. (실데이터 자동 요약) 외국인 -27,100억·기관 -5,367억.",
-    "delta": "실데이터 기준 · 현재 리스크 40(공격적). 야간 종합 신호 +2.2p(강한 상승 신호). (전일 대비 비교는 누적 데이터 축적 시 제공)",
+    "summary": "KOSPI 5,064.32 (-5.36%). 종합 컨디션 28점(약세). 야간 S&P선물 +0.22%·SOX +4.24%, USD/KRW 1,323.7(-0.17%). 기술적 28·매크로 62·투심 37 수준. (실데이터 자동 요약) 외국인 -27,100억·기관 -5,367억.",
+    "delta": "실데이터 기준 · 현재 리스크 40(공격적). 야간 종합 신호 +2.0p(강한 상승 신호). (전일 대비 비교는 누적 데이터 축적 시 제공)",
     "indexSrc": "FDR KS11",
     "factors": {
       "supply": {
@@ -33,7 +33,7 @@
         "desc": "외국인/기관 매매 동향, 공매도, 프로그램 매매 등 자금 흐름"
       },
       "macro": {
-        "score": 48,
+        "score": 62,
         "desc": "환율(USD/KRW)·미 국채금리·S&P/나스닥 야간 흐름 등 글로벌 매크로"
       },
       "tech": {
@@ -330,16 +330,16 @@
     ],
     "mapDate": "2026-12-11",
     "morning": {
-      "condition": 28,
-      "conditionLabel": "약세",
-      "up": 21,
-      "down": 79,
+      "condition": 31,
+      "conditionLabel": "약세 주의",
+      "up": 24,
+      "down": 76,
       "risk": 40,
       "riskLabel": "공격적",
-      "overall": 28,
-      "overallLabel": "위험",
-      "summary": "[장 시작 전 예측] 야간 S&P선물 +0.42%, 나스닥선물 +1.28%, SOX +4.24%, USD/KRW +0.6%. 종합 야간 신호 +2.2p → 갭 상승 출발 예상. (실데이터 추정)",
-      "delta": "[아침 기준] 야간 종합 바이어스 +2.2p(강한 상승 신호).",
+      "overall": 31,
+      "overallLabel": "주의",
+      "summary": "[장 시작 전 예측] 야간 S&P선물 +0.22%, SOX +4.24%, USD/KRW -0.17%. 종합 야간 신호 +2.0p → 갭 상승 출발 예상. (실데이터 추정)",
+      "delta": "[아침 기준] 야간 종합 바이어스 +2.0p(강한 상승 신호).",
       "factorAdj": {
         "macro": 4,
         "senti": 2
@@ -357,16 +357,16 @@
       "개인": 3919
     },
     "flowsDate": "2026-12-11",
-    "condition": 32,
+    "condition": 34,
     "conditionLabel": "약세 주의",
-    "up": 25,
-    "down": 75,
+    "up": 28,
+    "down": 72,
     "risk": 40,
     "riskLabel": "공격적",
-    "overall": 32,
+    "overall": 34,
     "overallLabel": "주의",
-    "summary": "KOSDAQ 707.88 (-3.53%). 종합 컨디션 32점(약세 주의). 야간 S&P선물 +0.42%·SOX +4.24%, USD/KRW 1,325.0(+0.6%). 기술적 40·매크로 48·투심 49 수준. (실데이터 자동 요약) 외국인 -2,454억·기관 -1,308억.",
-    "delta": "실데이터 기준 · 현재 리스크 40(공격적). 야간 종합 신호 +2.2p(강한 상승 신호). (전일 대비 비교는 누적 데이터 축적 시 제공)",
+    "summary": "KOSDAQ 707.88 (-3.53%). 종합 컨디션 34점(약세 주의). 야간 S&P선물 +0.22%·SOX +4.24%, USD/KRW 1,323.7(-0.17%). 기술적 40·매크로 62·투심 49 수준. (실데이터 자동 요약) 외국인 -2,454억·기관 -1,308억.",
+    "delta": "실데이터 기준 · 현재 리스크 40(공격적). 야간 종합 신호 +2.0p(강한 상승 신호). (전일 대비 비교는 누적 데이터 축적 시 제공)",
     "indexSrc": "FDR KQ11",
     "factors": {
       "supply": {
@@ -374,7 +374,7 @@
         "desc": "외국인/기관 매매 동향, 공매도, 프로그램 매매 등 자금 흐름"
       },
       "macro": {
-        "score": 48,
+        "score": 62,
         "desc": "환율(USD/KRW)·미 국채금리·S&P/나스닥 야간 흐름 등 글로벌 매크로"
       },
       "tech": {
@@ -671,16 +671,16 @@
     ],
     "mapDate": "2026-12-11",
     "morning": {
-      "condition": 35,
+      "condition": 37,
       "conditionLabel": "약세 주의",
-      "up": 29,
-      "down": 71,
+      "up": 31,
+      "down": 69,
       "risk": 40,
       "riskLabel": "공격적",
-      "overall": 35,
+      "overall": 37,
       "overallLabel": "주의",
-      "summary": "[장 시작 전 예측] 야간 S&P선물 +0.42%, 나스닥선물 +1.28%, SOX +4.24%, USD/KRW +0.6%. 종합 야간 신호 +2.2p → 갭 상승 출발 예상. (실데이터 추정)",
-      "delta": "[아침 기준] 야간 종합 바이어스 +2.2p(강한 상승 신호).",
+      "summary": "[장 시작 전 예측] 야간 S&P선물 +0.22%, SOX +4.24%, USD/KRW -0.17%. 종합 야간 신호 +2.0p → 갭 상승 출발 예상. (실데이터 추정)",
+      "delta": "[아침 기준] 야간 종합 바이어스 +2.0p(강한 상승 신호).",
       "factorAdj": {
         "macro": 4,
         "senti": 2
@@ -689,24 +689,23 @@
   },
   "nightFutures": {
     "isProxy": true,
-    "bias": 2.22,
+    "bias": 2.01,
     "biasLabel": "강한 상승 신호",
     "items": [
       {
         "key": "sp_fut",
         "name": "S&P500 선물",
         "ticker": "ES=F",
-        "value": 7082.75,
-        "pct": 0.42,
+        "value": 7068.75,
+        "pct": 0.22,
         "date": "2026-12-11"
       },
       {
         "key": "nq_fut",
         "name": "나스닥100 선물",
         "ticker": "NQ=F",
-        "value": 26348.5,
-        "pct": 1.28,
-        "date": "2026-12-11"
+        "value": null,
+        "pct": null
       },
       {
         "key": "sox",
@@ -720,9 +719,9 @@
         "key": "krw",
         "name": "USD/KRW 환율",
         "ticker": "KRW=X",
-        "value": 1324.97,
-        "pct": 0.6,
-        "date": "2026-12-11"
+        "value": 1323.7,
+        "pct": -0.17,
+        "date": "2026-12-12"
       },
       {
         "key": "vix",
