@@ -1,31 +1,31 @@
 {
   "meta": {
-    "asOf": "2026-12-30 18:10",
+    "asOf": "2026-12-30 14:43",
     "source": "FinanceDataReader(KS11/KQ11, 뒤처지면 NAVER·yfinance·pykrx 로 당일 봉 보충) + yfinance(ES=F/NQ=F/^SOX/^VIX/^TNX/KRW=X)",
     "isReal": true,
     "supplyReal": true
   },
   "KOSPI": {
     "date": "2026-12-30",
-    "price": 5145.13,
-    "change": -91.58,
-    "pct": -1.78,
+    "price": 5177.8,
+    "change": -60.06,
+    "pct": -1.16,
     "flows": {
       "외국인": -2413,
       "기관": -9305,
       "개인": 11488
     },
     "flowsDate": "2026-12-30",
-    "condition": 34,
+    "condition": 37,
     "conditionLabel": "약세 주의",
-    "up": 28,
-    "down": 72,
-    "risk": 22,
+    "up": 31,
+    "down": 69,
+    "risk": 21,
     "riskLabel": "공격적",
-    "overall": 34,
+    "overall": 37,
     "overallLabel": "주의",
-    "summary": "KOSPI 5,145.13 (-1.78%). 종합 컨디션 34점(약세 주의). 야간 S&P선물 +0.01%·SOX -1.94%, USD/KRW 1,331.7(-0.41%). 기술적 19·매크로 51·투심 68 수준. (실데이터 자동 요약) 외국인 -2,413억·기관 -9,305억.",
-    "delta": "실데이터 기준 · 현재 리스크 22(공격적). 야간 종합 신호 -0.7p(하락 신호). (전일 대비 비교는 누적 데이터 축적 시 제공)",
+    "summary": "KOSPI 5,177.8 (-1.16%). 종합 컨디션 37점(약세 주의). 야간 S&P선물 +0.01%·SOX -0.22%, USD/KRW 1,333.8(-0.25%). 기술적 19·매크로 55·투심 71 수준. (실데이터 자동 요약) 외국인 -2,413억·기관 -9,305억.",
+    "delta": "실데이터 기준 · 현재 리스크 21(공격적). 야간 종합 신호 +0.1p(보합). (전일 대비 비교는 누적 데이터 축적 시 제공)",
     "indexSrc": "FDR KS11",
     "factors": {
       "supply": {
@@ -33,7 +33,7 @@
         "desc": "외국인/기관 매매 동향, 공매도, 프로그램 매매 등 자금 흐름"
       },
       "macro": {
-        "score": 51,
+        "score": 55,
         "desc": "환율(USD/KRW)·미 국채금리·S&P/나스닥 야간 흐름 등 글로벌 매크로"
       },
       "tech": {
@@ -41,7 +41,7 @@
         "desc": "이동평균선(5·20·60)·RSI(14) 등 기술적 지표"
       },
       "senti": {
-        "score": 68,
+        "score": 71,
         "desc": "VIX(공포지수)와 최근 수익률 기반 투자심리"
       },
       "event": {
@@ -49,7 +49,7 @@
         "desc": "옵션만기·선물옵션 동시만기·FOMC·실적시즌 등 이벤트 리스크"
       },
       "stat": {
-        "score": 20,
+        "score": 31,
         "desc": "시장폭·지수 수익률 분포 등 통계적 지표"
       }
     },
@@ -330,43 +330,43 @@
     ],
     "mapDate": "2026-12-30",
     "morning": {
-      "condition": 33,
+      "condition": 37,
       "conditionLabel": "약세 주의",
-      "up": 27,
-      "down": 73,
-      "risk": 22,
+      "up": 31,
+      "down": 69,
+      "risk": 21,
       "riskLabel": "공격적",
-      "overall": 33,
+      "overall": 37,
       "overallLabel": "주의",
-      "summary": "[장 시작 전 예측] 야간 S&P선물 +0.01%, 나스닥선물 +0.19%, SOX -1.94%, USD/KRW -0.41%. 종합 야간 신호 -0.7p → 갭 하락 출발 예상. (실데이터 추정)",
-      "delta": "[아침 기준] 야간 종합 바이어스 -0.7p(하락 신호).",
+      "summary": "[장 시작 전 예측] 야간 S&P선물 +0.01%, 나스닥선물 +0.26%, SOX -0.22%, USD/KRW -0.25%. 종합 야간 신호 +0.1p → 보합권 출발 예상. (실데이터 추정)",
+      "delta": "[아침 기준] 야간 종합 바이어스 +0.1p(보합).",
       "factorAdj": {
-        "macro": -1,
+        "macro": 0,
         "senti": 0
       }
     }
   },
   "KOSDAQ": {
     "date": "2026-12-30",
-    "price": 770.67,
-    "change": 8.94,
-    "pct": 1.16,
+    "price": 779.11,
+    "change": 17.69,
+    "pct": 2.27,
     "flows": {
       "외국인": 703,
       "기관": 2138,
       "개인": -3027
     },
     "flowsDate": "2026-12-30",
-    "condition": 75,
+    "condition": 79,
     "conditionLabel": "강세",
-    "up": 82,
-    "down": 18,
-    "risk": 22,
+    "up": 85,
+    "down": 15,
+    "risk": 21,
     "riskLabel": "공격적",
-    "overall": 75,
+    "overall": 79,
     "overallLabel": "양호",
-    "summary": "KOSDAQ 770.67 (+1.16%). 종합 컨디션 75점(강세). 야간 S&P선물 +0.01%·SOX -1.94%, USD/KRW 1,331.7(-0.41%). 기술적 84·매크로 51·투심 84 수준. (실데이터 자동 요약) 외국인 +703억·기관 +2,138억.",
-    "delta": "실데이터 기준 · 현재 리스크 22(공격적). 야간 종합 신호 -0.7p(하락 신호). (전일 대비 비교는 누적 데이터 축적 시 제공)",
+    "summary": "KOSDAQ 779.11 (+2.27%). 종합 컨디션 79점(강세). 야간 S&P선물 +0.01%·SOX -0.22%, USD/KRW 1,333.8(-0.25%). 기술적 85·매크로 55·투심 89 수준. (실데이터 자동 요약) 외국인 +703억·기관 +2,138억.",
+    "delta": "실데이터 기준 · 현재 리스크 21(공격적). 야간 종합 신호 +0.1p(보합). (전일 대비 비교는 누적 데이터 축적 시 제공)",
     "indexSrc": "FDR KQ11",
     "factors": {
       "supply": {
@@ -374,15 +374,15 @@
         "desc": "외국인/기관 매매 동향, 공매도, 프로그램 매매 등 자금 흐름"
       },
       "macro": {
-        "score": 51,
+        "score": 55,
         "desc": "환율(USD/KRW)·미 국채금리·S&P/나스닥 야간 흐름 등 글로벌 매크로"
       },
       "tech": {
-        "score": 84,
+        "score": 85,
         "desc": "이동평균선(5·20·60)·RSI(14) 등 기술적 지표"
       },
       "senti": {
-        "score": 84,
+        "score": 89,
         "desc": "VIX(공포지수)와 최근 수익률 기반 투자심리"
       },
       "event": {
@@ -390,7 +390,7 @@
         "desc": "옵션만기·선물옵션 동시만기·FOMC·실적시즌 등 이벤트 리스크"
       },
       "stat": {
-        "score": 69,
+        "score": 88,
         "desc": "시장폭·지수 수익률 분포 등 통계적 지표"
       }
     },
@@ -671,26 +671,26 @@
     ],
     "mapDate": "2026-12-30",
     "morning": {
-      "condition": 74,
+      "condition": 79,
       "conditionLabel": "강세",
-      "up": 81,
-      "down": 19,
-      "risk": 22,
+      "up": 85,
+      "down": 15,
+      "risk": 21,
       "riskLabel": "공격적",
-      "overall": 74,
+      "overall": 79,
       "overallLabel": "양호",
-      "summary": "[장 시작 전 예측] 야간 S&P선물 +0.01%, 나스닥선물 +0.19%, SOX -1.94%, USD/KRW -0.41%. 종합 야간 신호 -0.7p → 갭 하락 출발 예상. (실데이터 추정)",
-      "delta": "[아침 기준] 야간 종합 바이어스 -0.7p(하락 신호).",
+      "summary": "[장 시작 전 예측] 야간 S&P선물 +0.01%, 나스닥선물 +0.26%, SOX -0.22%, USD/KRW -0.25%. 종합 야간 신호 +0.1p → 보합권 출발 예상. (실데이터 추정)",
+      "delta": "[아침 기준] 야간 종합 바이어스 +0.1p(보합).",
       "factorAdj": {
-        "macro": -1,
+        "macro": 0,
         "senti": 0
       }
     }
   },
   "nightFutures": {
     "isProxy": true,
-    "bias": -0.69,
-    "biasLabel": "하락 신호",
+    "bias": 0.06,
+    "biasLabel": "보합",
     "items": [
       {
         "key": "sp_fut",
@@ -704,41 +704,41 @@
         "key": "nq_fut",
         "name": "나스닥100 선물",
         "ticker": "NQ=F",
-        "value": 28075.25,
-        "pct": 0.19,
+        "value": 28092.25,
+        "pct": 0.26,
         "date": "2026-12-30"
       },
       {
         "key": "sox",
         "name": "필라델피아 반도체(SOX)",
         "ticker": "^SOX",
-        "value": 9634.8,
-        "pct": -1.94,
-        "date": "2026-12-29"
+        "value": 9613.74,
+        "pct": -0.22,
+        "date": "2026-12-30"
       },
       {
         "key": "krw",
         "name": "USD/KRW 환율",
         "ticker": "KRW=X",
-        "value": 1331.65,
-        "pct": -0.41,
+        "value": 1333.76,
+        "pct": -0.25,
         "date": "2026-12-30"
       },
       {
         "key": "vix",
         "name": "VIX 변동성",
         "ticker": "^VIX",
-        "value": 15.76,
-        "pct": 1.35,
+        "value": 15.63,
+        "pct": 0.51,
         "date": "2026-12-30"
       },
       {
         "key": "us10y",
         "name": "미 국채 10년 (%)",
         "ticker": "^TNX",
-        "value": 5.06,
-        "pct": 0.56,
-        "date": "2026-12-29"
+        "value": 5.08,
+        "pct": 0.32,
+        "date": "2026-12-30"
       }
     ],
     "kospi200Night": null,
